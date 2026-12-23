@@ -33,7 +33,7 @@ from two couplings. The restore guard's `/proc` dependency is handled by
 brief covers the other coupling, the scheduler. The user accepted its scope and verification plan
 on 2026-10-07.
 
-What exists today:
+What existed at `c7b6c05`:
 
 - `systemd/*.template`: the collector oneshot service, its timer, and the web service.
 - `src/lib/systemd-unit.ts`: literal `__NAME__` substitution, escaped for systemd, which refuses
@@ -49,8 +49,20 @@ on Linux and per-user launchd on macOS, following the
 [prepare-open-source-release](../archive/prepare-open-source-release.md) brief listed "macOS,
 Windows, or any scheduler other than user systemd" as out of scope for that release. Adding launchd
 is an accepted scope change for manual macOS installation. The managed installer and
-production-checkout runbook remain Linux/systemd-only. Implementation and real-Mac lifecycle
-verification are still pending.
+production-checkout runbook remain Linux/systemd-only.
+
+**Delivered:** [PR #44](https://github.com/baktiaditya/ai-usage-dashboard/pull/44) merged the
+implementation on 2026-10-08, and `v0.3.0` first released it: the LaunchAgent templates, renderer, and
+installer, the collector deadline, the macOS restore hint, the live harness, and the `macos-15` CI job.
+The technical lifecycle checks passed on macOS 15.7.3 ARM64 with test labels and data
+([2026-10-07 log entry](../../log.md#2026-10-07)).
+
+**Still open:** the checks that need a person at a real Mac, tracked in
+[#29](https://github.com/baktiaditya/ai-usage-dashboard/issues/29): sleep and wake, logout and login,
+the Login Items notification and switch, and a live Codex reading under the agents with the `file`
+credential store and, if available, `keyring`. The Antigravity reading that
+[PR #66](https://github.com/baktiaditya/ai-usage-dashboard/pull/66) added to the checklist under
+Testing is open too. No implementation work is left in this brief's scope unless a check fails.
 
 The assessment identified these components as portable; this is not evidence of a completed
 end-to-end Mac run:

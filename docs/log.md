@@ -2,6 +2,14 @@
 
 ## 2026-12-23
 
+- **Update**: the rerun instructions cover collector-only installations, and the
+  [launchd brief](backlog/ready-for-agent/schedule-collection-with-launchd-on-macos.md) separates what
+  [PR #44](https://github.com/baktiaditya/ai-usage-dashboard/pull/44) delivered from the real-Mac checks
+  still open; its scope and acceptance criteria are unchanged. [Setup](operations/setup.md) §1, §2, and
+  §10 and the [README](../README.md) say when to leave out `--with-web`, which also installs and starts
+  the web server, and Setup §2 names the launchd command for macOS. Setup §2 and §5 and the README also
+  say to repeat a custom `--label-prefix` and `--log-dir` on macOS, because a rerun without the prefix
+  loads a second set of agents. No script changed, and installed services need no action.
 - **Update**: `v0.6.0` is released and deployed. The annotated tag sits on the #68 merge commit
   `c2c6a4b`, and the GitHub release carries the `0.6.0` changelog entry. The production checkout moved
   from `b85dead` (`v0.5.0`) to `c2c6a4b` through the

@@ -99,7 +99,9 @@ pnpm run db:restore ~/usage-copy.db
 systemctl --user start ai-usage-dashboard-collector.timer ai-usage-dashboard-web.service
 ```
 
-On macOS (launchd), use the installer for the same stop and load steps:
+On macOS (launchd), use the installer for the same stop and load steps. Leave `--with-web` out of
+both lines if you installed only the collector, because `--enable --with-web` also installs and starts
+the web agent:
 
 ```bash
 scripts/install-launchd.sh --disable --with-web
@@ -196,8 +198,11 @@ The sign-in must be in the system keyring. Where no keyring is reachable, `agy` 
 your real `HOME`, which the separate one does not see, so the card reads `not_configured`.
 
 An installed service keeps the `PATH` from install time, so re-run the installer after installing the
-CLI: `scripts/install-systemd.sh --install --enable --with-web` for a manual installation, or the steps
-in [§12](#adding-antigravity-to-an-existing-installation) for a managed one.
+CLI. For a manual installation, run `scripts/install-systemd.sh --install --enable --with-web` on Linux
+or `scripts/install-launchd.sh --install --enable --with-web` on macOS, and leave out `--with-web` if
+you installed only the collector. On macOS, add the same `--label-prefix` and `--log-dir` you installed
+with, if you changed them. For a managed installation, follow the steps in
+[§12](#adding-antigravity-to-an-existing-installation).
 
 Minimum supported version: **`agy` 1.6.3**, the version the adapter is live-verified against on
 Linux ([M0 Discovery](../discovery/m0-discovery.md)). Older releases are untested. The JSON has no
@@ -607,9 +612,11 @@ launchctl print "gui/$(id -u)/io.github.baktiaditya.ai-usage-dashboard.collector
 The labels are `io.github.baktiaditya.ai-usage-dashboard.collector` and
 `io.github.baktiaditya.ai-usage-dashboard.web`. `--label-prefix <prefix>` derives both from
 one prefix, and `--log-dir <absolute-path>` moves the logs (default
-`~/Library/Logs/ai-usage-dashboard`). Give `--status` and `--disable` the same values you
-installed with; an overridden run never touches the production labels. `--install` without
-`--enable` disables each installed label, because launchd loads every plist in
+`~/Library/Logs/ai-usage-dashboard`). Give every later run of the installer,
+`--status` and `--disable` included, the same values you installed with: without them it uses the
+default labels and log directory, and does not touch agents under another prefix. An overridden run
+never touches the production labels.
+`--install` without `--enable` disables each installed label, because launchd loads every plist in
 `~/Library/LaunchAgents` at login unless its label is disabled.
 
 The installer resolves absolute `node`, `tsx`, `codex`, and `agy` paths and bakes an explicit
@@ -953,7 +960,8 @@ override, and recent logs. If the label is not loaded, check System Settings →
 Login Items (& Extensions) → "Allow in the Background", where macOS lists the agents
 (possibly under the executable name, `node`) and any user can switch them off. After
 switching one back on, load it again with `--enable --with-web`, using the same
-`--label-prefix` and `--log-dir` you installed with. A job whose log directory is missing
+`--label-prefix` and `--log-dir` you installed with; leave out `--with-web` if you installed only
+the collector. A job whose log directory is missing
 fails to spawn with last exit code 78 (`EX_CONFIG`); the installer creates it `0700`, but
 delete it by hand at your peril.
 
