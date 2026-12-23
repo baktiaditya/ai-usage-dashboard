@@ -2,6 +2,19 @@
 
 ## 2026-12-23
 
+- **Update**: `v0.6.0` is released and deployed. The annotated tag sits on the #68 merge commit
+  `c2c6a4b`, and the GitHub release carries the `0.6.0` changelog entry. The production checkout moved
+  from `b85dead` (`v0.5.0`) to `c2c6a4b` through the
+  [Production checkout](operations/production-checkout.md) deploy block with no rollback:
+  `pnpm run verify` passed there (52 files, 931 tests, 1 skipped), and the verify block found a clean
+  checkout on `origin/main`, both units on that checkout with installed files identical to the
+  rendered ones, the web unit and timer `active`, and the loopback URL answering `200`. This
+  supersedes "not merged or deployed yet" in the entries below.
+  - **Database:** a backup at schema 4 was taken on `v0.5.0` before step 1. The schema check printed
+    `5` after the deploy, and the integrity and foreign key checks are clean.
+  - **Verification:** the first scheduled run after the deploy (`25451`) recorded `success` for all six
+    providers, Antigravity included, and a manual refresh of its card succeeded too. The card shows
+    both quota groups, with `not started` on the unused one, and `agy` stayed at 1.6.3.
 - **Update**: release `v0.6.0` is prepared. `package.json`, the HTTP `User-Agent`, and the Codex
   `clientInfo` move to `0.6.0`, and [CHANGELOG](../CHANGELOG.md) gains the `0.6.0` entry for the
   removed **Today** chart (#65), the Antigravity provider (#66), and the Codex spawn fix (#67). All
