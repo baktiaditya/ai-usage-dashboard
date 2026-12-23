@@ -3,7 +3,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'AI Usage Dashboard',
-  description: 'Local dashboard for Codex and Claude Code quota and DeepSeek/OpenRouter balance.',
+  description: 'Local dashboard for AI subscription quota and prepaid API balance.',
   // A loopback tool has nothing to gain from indexing.
   robots: { index: false, follow: false },
 };

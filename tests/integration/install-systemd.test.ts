@@ -78,8 +78,9 @@ describe.skipIf(process.platform !== 'linux')('install-systemd.sh and the Antigr
     expect(r.path).toEqual([bin, agyDir, '/usr/local/bin', '/usr/bin', '/bin']);
   });
 
-  it('warns and still renders without agy', () => {
-    expect(existsSync('/usr/bin/agy') || existsSync('/bin/agy')).toBe(false);
+  // The script needs the system directories, so a machine with agy there cannot run this case.
+  const systemAgy = existsSync('/usr/bin/agy') || existsSync('/bin/agy');
+  it.skipIf(systemAgy)('warns and still renders without agy', () => {
     const r = render(`${bin}:/usr/bin:/bin`);
     expect(r.status, r.stderr).toBe(0);
     expect(r.stderr).toContain('warning: agy not found on PATH');

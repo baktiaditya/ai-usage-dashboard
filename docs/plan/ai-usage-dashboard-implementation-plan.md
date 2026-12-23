@@ -143,8 +143,8 @@ Added 2026-12-23 (see the [log](../log.md#2026-12-23)), delivered from the now a
   servers the user configured in Antigravity, and with the CLI's auto-update and log file off for
   that call. The CLI finds its own sign-in; the dashboard never reads Antigravity's keyring entry,
   token files, or databases.
-- Store every quota group the source reports, each with its 5-hour and weekly window. The groups have
-  separate limits. A window with nothing used has no meaningful reset time, so none is stored.
+- Store every quota group the source reports, each with its 5-hour and weekly window. A group key is
+  1 to 64 letters, digits, `_`, `.`, or `-`; anything else is drift. The groups have separate limits. A window with nothing used has no meaningful reset time, so none is stored.
 - Collection needs no key and no setting. Without `agy` on `PATH`, or without a sign-in, the card is
   `unavailable`. A sign-in that cannot be verified because the network is down is an `error`.
 - AI credits are not reported by this source and stay out of scope.
