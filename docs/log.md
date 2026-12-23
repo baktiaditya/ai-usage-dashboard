@@ -20,6 +20,11 @@
   ([M0 discovery](discovery/m0-discovery.md)). A plain call starts every MCP server configured in
   Antigravity, and a separate `HOME` avoids that while the keyring sign-in still works. The probes ran
   before auto-update was switched off, and the installed CLI moved from 1.6.2 to 1.6.3 during them.
+- **Update**: the OpenCode Go **Today** chart is removed in the first of the brief's two pull requests,
+  not merged or deployed yet. The card is as wide as the others, the overview response no longer
+  carries `today`, and the hour helpers that only the chart used are gone. The History panel still
+  draws the three OpenCode Go windows. [Setup](operations/setup.md) §4 drops the chart's paragraph.
+  Until Antigravity joins the grid, its last row holds one card.
 - **Creation**: [CONTEXT.md](../CONTEXT.md) holds the project's glossary, starting with the quota terms
   this work settled. [Domain docs](agents/domain.md) names it.
 

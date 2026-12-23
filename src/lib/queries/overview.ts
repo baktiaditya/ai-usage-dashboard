@@ -21,15 +21,6 @@ import { computeAdvisory } from '../advisory';
 import { ERROR_CODE_HINTS } from '../errors';
 import type { ErrorCode } from '../errors';
 import { labelWindow } from './labels';
-import { buildQuotaToday } from './history';
-import type { QuotaTodayResult } from './history';
-
-/**
- * Providers whose card spans the full grid width and charts today's readings
- * per hour. OpenCode Go reports three windows, and its console charts the
- * same day, so the space beside the windows carries that view.
- */
-const TODAY_CHART_PROVIDERS: ReadonlySet<Provider> = new Set(['opencode_go']);
 
 // Re-exported so callers keep importing window labels from the overview.
 export { labelWindow };
@@ -92,11 +83,6 @@ export interface ProviderCard {
    * (error or stale). The UI must label these as last known, not current.
    */
   readonly showingLastKnownValues: boolean;
-  /**
-   * Today's readings per local hour, for providers whose card is wide enough to
-   * chart them beside the windows. `null` for every other provider.
-   */
-  readonly today: QuotaTodayResult | null;
 }
 
 export interface Overview {
@@ -206,9 +192,6 @@ export function buildOverview(db: Db, config: AppConfig, now: Date = new Date())
         lastAttemptAt: attempt?.finishedAt ?? null,
       },
       showingLastKnownValues: snapshot !== undefined && freshness.status !== 'healthy',
-      today: TODAY_CHART_PROVIDERS.has(provider)
-        ? buildQuotaToday(db, config, provider, now)
-        : null,
     };
   });
 
