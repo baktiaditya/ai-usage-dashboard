@@ -2,6 +2,18 @@
 
 ## 2026-12-23
 
+- **Update**: `v0.6.1` is released and deployed. The annotated tag sits on the #72 merge commit
+  `61002e9`, and the GitHub release carries the `0.6.1` changelog entry. The production checkout moved
+  from `c2c6a4b` (`v0.6.0`) to `61002e9` through the
+  [Production checkout](operations/production-checkout.md) deploy block with no rollback:
+  `pnpm run verify` passed there (52 files, 932 tests, 1 skipped), and the verify block found a clean
+  checkout on `origin/main`, both units on that checkout with installed files identical to the
+  rendered ones, the web unit and timer `active`, and the loopback URL answering `200`.
+  - **Database:** a backup was taken on `v0.6.0` before step 1. The release brings no migration, and the
+    schema stays at `5`.
+  - **Verification:** `package.json` in production reads `0.6.1`. The first scheduled run after the
+    deploy (`25522`) recorded `success` for all six providers, and a manual refresh of the Antigravity
+    card succeeded too. Its unused windows show a full bar with `starts on first use`.
 - **Update**: release `v0.6.1` is prepared. `package.json`, the HTTP `User-Agent`, and the Codex
   `clientInfo` move to `0.6.1`, and [CHANGELOG](../CHANGELOG.md) gains the `0.6.1` entry for the unused
   Antigravity window (#71) and the installer rerun instructions (#70). It brings no migration, and the
