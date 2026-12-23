@@ -2,6 +2,11 @@
 
 ## 2026-12-23
 
+- **Update**: an unused Antigravity window now renders as an ordinary row with `100.0%` left and a
+  full bar, `used 0.0%`, and `reset time unknown`, because the CLI reports no usage and no reset time
+  for it. [Setup](operations/setup.md#antigravity) and [CONTEXT.md](../CONTEXT.md) match, and
+  `not started` is reserved for an ended window whose successor has not yet been reported. Existing
+  installs need no action.
 - **Update**: the rerun instructions cover collector-only installations, and the
   [launchd brief](backlog/ready-for-agent/schedule-collection-with-launchd-on-macos.md) separates what
   [PR #44](https://github.com/baktiaditya/ai-usage-dashboard/pull/44) delivered from the real-Mac checks

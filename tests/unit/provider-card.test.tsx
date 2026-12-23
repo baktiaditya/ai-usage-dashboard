@@ -176,6 +176,7 @@ describe('quota card', () => {
 
     const ended = screen.getByTestId('window-ended-codex-primary');
     expect(within(ended).getByText('5 hour')).toBeInTheDocument();
+    expect(within(ended).getByText('not started')).toBeInTheDocument();
     expect(within(ended).getByText(/ended .* no new window reported yet/)).toBeInTheDocument();
     // The old reading ended with its window; showing it would claim a level
     // the source no longer reports.
@@ -245,9 +246,13 @@ describe('Antigravity card', () => {
     );
   });
 
-  it('reads "not started", with no reset line, for a window with no usage and no reset', () => {
+  it('shows a full bar and an unknown reset time for a window with no usage and no reset', () => {
     renderCard(antigravity());
-    expect(screen.getByTestId('window-antigravity-3p-5h')).toHaveTextContent(/^5 hournot started$/);
+    const unused = screen.getByTestId('window-antigravity-3p-5h');
+    expect(unused).toHaveTextContent(/^5 hour100\.0%left/);
+    expect(unused).toHaveTextContent('used 0.0%');
+    expect(unused).toHaveTextContent('reset time unknown');
+    expect(within(unused).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
   });
 
   it('shows a group it does not know under its key', () => {

@@ -25,7 +25,7 @@ A period with its own limit, such as five hours or a week, after which usage ret
 _Avoid_: limit, period
 
 **Not started**:
-The state of a quota window with no usage in it, and therefore no real reset time.
+The state of a quota window that has ended, while its successor has not yet been reported; the card labels it `not started`.
 _Avoid_: empty, inactive
 
 **Advisory**:
