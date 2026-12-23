@@ -228,3 +228,94 @@ describe('determinism', () => {
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
   });
 });
+
+describe('Antigravity advisories, judged by group', () => {
+  /** Used percentages per group: the 5-hour window, then the weekly one. */
+  function groups(used: Record<string, [number, number]>): StoredSnapshot {
+    return quotaSnapshot([], {
+      provider: 'antigravity',
+      usageAllowed: null,
+      windows: Object.entries(used).flatMap(([bucketId, [short, weekly]]) =>
+        [
+          { bucketId, windowKind: '5h', usedPercent: short, windowDurationMinutes: 300 },
+          { bucketId, windowKind: 'weekly', usedPercent: weekly, windowDurationMinutes: 10080 },
+        ].map((w) => ({ ...w, resetsAt: '2026-09-13T00:00:00.000Z' })),
+      ),
+    });
+  }
+
+  it('is ok while every group is above the watch threshold', () => {
+    expect(healthy(groups({ gemini: [10, 20], '3p': [0, 79] })).state).toBe('ok');
+  });
+
+  it('only watches while one group can still take the work, and names the spent one', () => {
+    const advisory = healthy(groups({ gemini: [95, 20], '3p': [10, 10] }));
+    expect(advisory.state).toBe('watch');
+    expect(advisory.reasons).toEqual([
+      {
+        subject: '5 hour · Gemini',
+        metric: 'quota_remaining_percent',
+        observed: '5.0%',
+        threshold: '<= 10%',
+        message: 'Gemini: only 5.0% of this window remains (switch threshold 10%).',
+      },
+    ]);
+  });
+
+  it('suggests switching once every group is at its switch threshold', () => {
+    const advisory = healthy(groups({ gemini: [90, 20], '3p': [10, 100] }));
+    expect(advisory.state).toBe('switch_suggested');
+    expect(advisory.reasons.map((r) => r.subject)).toEqual([
+      '5 hour · Gemini',
+      '7 day · Claude and GPT',
+    ]);
+  });
+
+  it('watches when one group is at its watch threshold', () => {
+    const advisory = healthy(groups({ gemini: [0, 0], '3p': [80, 0] }));
+    expect(advisory.state).toBe('watch');
+    expect(advisory.reasons[0]?.message).toBe(
+      'Claude and GPT: 20.0% of this window remains (watch threshold 20%).',
+    );
+  });
+
+  it('counts a third group, and names it by its key', () => {
+    const spent = groups({ gemini: [95, 0], '3p': [95, 0], example: [0, 0] });
+    expect(healthy(spent).state).toBe('watch');
+    const all = healthy(groups({ gemini: [95, 0], '3p': [95, 0], example: [95, 0] }));
+    expect(all.state).toBe('switch_suggested');
+    expect(all.reasons.at(-1)?.subject).toBe('5 hour · example');
+  });
+
+  it('applies a threshold keyed by group and window', () => {
+    const custom = testConfig({
+      AUD_THRESHOLDS: JSON.stringify({
+        quota: {
+          'antigravity:gemini:5h': { watchAtOrBelowPercent: 60, switchAtOrBelowPercent: 50 },
+        },
+      }),
+    });
+    const snapshot = groups({ gemini: [45, 45], '3p': [45, 45] });
+    const advisory = computeAdvisory({
+      provider: 'antigravity',
+      status: 'healthy',
+      snapshot,
+      config: custom,
+      statusReason: 'fresh',
+    });
+    expect(advisory.state).toBe('watch');
+    expect(advisory.reasons.map((r) => r.subject)).toEqual(['5 hour · Gemini']);
+  });
+
+  it('leaves Codex on the worst-window rule when it reports several buckets', () => {
+    const windows = groups({ codex: [95, 0], codex_other: [0, 0] }).windows;
+    const advisory = healthy(quotaSnapshot([], { windows }));
+    expect(advisory.state).toBe('switch_suggested');
+    expect(advisory.reasons).toEqual([
+      expect.objectContaining({
+        subject: 'codex:5h',
+        message: 'Only 5.0% of this window remains (switch threshold 10%).',
+      }),
+    ]);
+  });
+});

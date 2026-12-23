@@ -33,9 +33,11 @@
   --logo-deepseek: #4d6bfe;
   --logo-openrouter: currentColor;
   --logo-opencode-go: currentColor;
+  --logo-antigravity: #3186ff;
 
   /*
-   * Categorical chart series, assigned in fixed order and never cycled.
+   * Categorical chart series, assigned in fixed order. A fifth series reuses
+   * the first color; the legend and the tooltip still list it by name.
    * Validated for the light chart surface (#ffffff): lightness band, chroma
    * floor, adjacent-pair CVD separation and normal-vision separation all pass.
    * Slots 3 and 4 sit below 3:1 contrast on white, so the chart carries the

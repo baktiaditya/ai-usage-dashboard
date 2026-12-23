@@ -246,6 +246,14 @@ describe('configuration', () => {
     });
   });
 
+  it('accepts a threshold for one Antigravity window, keyed by group and window', () => {
+    const threshold = { watchAtOrBelowPercent: 40, switchAtOrBelowPercent: 25 };
+    const c = loadConfig({
+      AUD_THRESHOLDS: JSON.stringify({ quota: { 'antigravity:gemini:5h': threshold } }),
+    });
+    expect(c.thresholds.quota['antigravity:gemini:5h']).toEqual(threshold);
+  });
+
   it.each([
     ['not JSON', '{quota:'],
     [

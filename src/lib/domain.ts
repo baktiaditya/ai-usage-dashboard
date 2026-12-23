@@ -22,7 +22,14 @@ import type { ErrorCode } from './errors';
  * card grid and the history picker render them left to right. Subscription
  * quota providers come first, prepaid balances after.
  */
-export const PROVIDERS = ['codex', 'claude', 'opencode_go', 'deepseek', 'openrouter'] as const;
+export const PROVIDERS = [
+  'codex',
+  'claude',
+  'antigravity',
+  'opencode_go',
+  'deepseek',
+  'openrouter',
+] as const;
 export type Provider = (typeof PROVIDERS)[number];
 
 export function isProvider(v: string): v is Provider {
@@ -34,7 +41,7 @@ export function isProvider(v: string): v is Provider {
  * OpenRouter and OpenCode Go report nothing without theirs. The Claude token is optional and
  * belongs to a source, not the provider: it only enables the quota probe of plan
  * §3.1, and Claude keeps reporting through the status-line spool without it.
- * Codex authenticates through its own CLI and has no key here.
+ * Codex and Antigravity authenticate through their own CLIs and have no key here.
  */
 export const CREDENTIAL_PROVIDERS = ['deepseek', 'openrouter', 'opencode_go', 'claude'] as const;
 export type CredentialProvider = (typeof CREDENTIAL_PROVIDERS)[number];
@@ -69,6 +76,7 @@ export const PROVIDER_LABELS: Record<Provider, string> = {
   deepseek: 'DeepSeek',
   openrouter: 'OpenRouter',
   opencode_go: 'OpenCode Go',
+  antigravity: 'Antigravity',
 };
 
 /** What the provider card is measuring. Drives which component renders it. */
@@ -80,6 +88,7 @@ export const PROVIDER_KIND: Record<Provider, SnapshotKind> = {
   deepseek: 'credit',
   openrouter: 'credit',
   opencode_go: 'quota',
+  antigravity: 'quota',
 };
 
 // ---------------------------------------------------------------------------
@@ -91,12 +100,16 @@ export const PROVIDER_KIND: Record<Provider, SnapshotKind> = {
  *
  * `bucketId` is the provider's own identifier (`codex`, `five_hour`) and is
  * what the UI labels from — never the position in an array. `usedPercent` is
- * stored exactly as the source reported it; `remainingPercent` is derived at
+ * stored unrounded, as the source reported it; Antigravity reports the remaining
+ * fraction, so its adapter inverts that. `remainingPercent` is derived at
  * presentation time so source fidelity survives for diagnostics.
  */
 export interface QuotaWindow {
   readonly bucketId: string;
-  /** `primary` / `secondary` for Codex, `five_hour` / `seven_day` for Claude. */
+  /**
+   * `primary` / `secondary` for Codex, `five_hour` / `seven_day` for Claude,
+   * `5h` / `weekly` for Antigravity.
+   */
   readonly windowKind: string;
   readonly usedPercent: number;
   readonly windowDurationMinutes: number | null;

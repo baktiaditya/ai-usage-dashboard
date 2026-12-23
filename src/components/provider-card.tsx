@@ -15,6 +15,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/componen
 import { Progress } from '@/components/ui/progress';
 import { ProviderLogo } from '@/components/provider-logo';
 import type { ProviderCard as ProviderCardData } from '@/lib/queries/overview';
+import { labelGroup } from '@/lib/queries/labels';
 import type { AdvisoryState, CardStatus } from '@/lib/domain';
 import { formatMoney } from '@/lib/money';
 import { formatAge } from '@/lib/time';
@@ -226,6 +227,12 @@ function EmptyState({ reason, hint }: { reason: string; hint: string | null }) {
   );
 }
 
+type Tone = 'healthy' | 'stale' | 'unavailable' | 'error';
+
+type WindowRow =
+  | { readonly ended: false; readonly w: ProviderCardData['windows'][number] }
+  | { readonly ended: true; readonly w: ProviderCardData['endedWindows'][number] };
+
 function QuotaWindows({
   card,
   timezone,
@@ -233,14 +240,14 @@ function QuotaWindows({
 }: {
   card: ProviderCardData;
   timezone: string;
-  tone: 'healthy' | 'stale' | 'unavailable' | 'error';
+  tone: Tone;
 }) {
   if (card.windows.length === 0 && card.endedWindows.length === 0) return null;
 
   // An ended window sits where it always did, shortest window first, so the
   // "5 hour" row does not jump below "7 day" while it waits for a new window.
   // The sort is stable: windows of equal length keep the source's order.
-  const rows = [
+  const rows: WindowRow[] = [
     ...card.windows.map((w) => ({ ended: false as const, w })),
     ...card.endedWindows.map((w) => ({ ended: true as const, w })),
   ].sort(
@@ -249,6 +256,58 @@ function QuotaWindows({
       (b.w.windowDurationMinutes ?? Number.POSITIVE_INFINITY),
   );
 
+  // Antigravity's groups repeat the same windows, so each gets its own list.
+  // Groups follow the source's order, which the sort above has mixed.
+  const groups = new Map<string, string>();
+  for (const { bucketId } of [...card.windows, ...card.endedWindows]) {
+    const group = labelGroup(card.provider, bucketId);
+    if (group !== null) groups.set(bucketId, group);
+  }
+  if (groups.size === 0) {
+    return <WindowList card={card} rows={rows} timezone={timezone} tone={tone} />;
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      {[...groups].map(([bucketId, group]) => (
+        <div
+          key={bucketId}
+          role="group"
+          aria-labelledby={`group-${card.provider}-${bucketId}`}
+          className="flex flex-col gap-2"
+        >
+          <h3
+            id={`group-${card.provider}-${bucketId}`}
+            className="text-muted-foreground text-xs font-semibold"
+          >
+            {group}
+          </h3>
+          <WindowList
+            card={card}
+            rows={rows.filter((row) => row.w.bucketId === bucketId)}
+            group={group}
+            timezone={timezone}
+            tone={tone}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function WindowList({
+  card,
+  rows,
+  group = null,
+  timezone,
+  tone,
+}: {
+  card: ProviderCardData;
+  rows: readonly WindowRow[];
+  /** The group these rows belong to, on a card that has groups. */
+  group?: string | null;
+  timezone: string;
+  tone: Tone;
+}) {
   // A bucket name only earns its place when two windows would otherwise read
   // the same ("5 hour" in two Codex buckets). With one bucket, or when the
   // bucket is the window itself (Claude's `five_hour`), it just repeats the label.
@@ -264,13 +323,18 @@ function QuotaWindows({
     </span>
   );
 
+  const testId = (w: { bucketId: string; windowKind: string }) =>
+    group === null
+      ? `${card.provider}-${w.windowKind}`
+      : `${card.provider}-${w.bucketId}-${w.windowKind}`;
+
   return (
     <ul className="flex flex-col gap-3">
       {rows.map((row) =>
         row.ended ? (
           <li
             key={`${row.w.bucketId}-${row.w.windowKind}`}
-            data-testid={`window-ended-${card.provider}-${row.w.windowKind}`}
+            data-testid={`window-ended-${testId(row.w)}`}
           >
             <div className="mb-1 flex items-baseline justify-between gap-2">
               {heading(row.w)}
@@ -280,11 +344,19 @@ function QuotaWindows({
               ended {absoluteTime(row.w.endedAt, timezone)} · no new window reported yet
             </p>
           </li>
-        ) : (
+        ) : group !== null && row.w.usedPercent === 0 && row.w.resetsAt === null ? (
+          // Antigravity starts a window at its first use, so an unused one has
+          // no reset time to show, known or unknown.
           <li
             key={`${row.w.bucketId}-${row.w.windowKind}`}
-            data-testid={`window-${card.provider}-${row.w.windowKind}`}
+            data-testid={`window-${testId(row.w)}`}
+            className="flex items-baseline justify-between gap-2"
           >
+            {heading(row.w)}
+            <span className="text-muted-foreground text-xs">not started</span>
+          </li>
+        ) : (
+          <li key={`${row.w.bucketId}-${row.w.windowKind}`} data-testid={`window-${testId(row.w)}`}>
             <div className="mb-1 flex items-baseline justify-between gap-2">
               {heading(row.w)}
               <span className="tabular text-sm font-semibold">
@@ -295,7 +367,7 @@ function QuotaWindows({
             <Progress
               remainingPercent={row.w.remainingPercent}
               tone={tone}
-              label={`${card.label} ${row.w.label} quota remaining`}
+              label={`${card.label} ${group === null ? '' : `${group} `}${row.w.label} quota remaining`}
             />
             <p className="text-muted-foreground mt-1 flex flex-wrap gap-x-3 text-[11px]">
               <span className="tabular">used {row.w.usedPercent.toFixed(1)}%</span>

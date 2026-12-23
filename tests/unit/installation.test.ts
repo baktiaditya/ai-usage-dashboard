@@ -188,6 +188,15 @@ describe('state, journal, and ownership validation', () => {
     expect(mode).toBe(0o600);
   });
 
+  it('accepts the agy directory when present and refuses null for an unknown one', () => {
+    expect(validateState(state).config).not.toHaveProperty('agyDir');
+    const known = { ...state, config: { ...config, agyDir: '/home/u/.local/bin' } };
+    expect(validateState(known)).toEqual(known);
+    for (const agyDir of [null, '', 'relative/bin']) {
+      expect(() => validateState({ ...state, config: { ...config, agyDir } })).toThrow(/agyDir/);
+    }
+  });
+
   it('rejects unknown keys, wrong types, and bad phases', () => {
     expect(() => validateState({ ...state, extra: true })).toThrow(/unknown key/);
     expect(() =>
@@ -469,6 +478,16 @@ describe('service environment', () => {
     );
     expect(env['CODEX_HOME']).toBe('/home/u/.codex');
     expect(env['AUD_COLLECT_INTERVAL_MINUTES']).toBe('7');
+  });
+
+  it('adds the agy directory to the service PATH once', () => {
+    const path = (agyDir: string) => serviceEnv({ ...config, agyDir }, runtime)['PATH'];
+    expect(path('/home/u/.local/bin')).toBe(
+      '/root/runtime/node-v24.19.0/bin:/home/u/.nvm/bin:/home/u/.local/bin:/usr/local/bin:/usr/bin:/bin',
+    );
+    expect(path('/home/u/.nvm/bin')).toBe(
+      '/root/runtime/node-v24.19.0/bin:/home/u/.nvm/bin:/usr/local/bin:/usr/bin:/bin',
+    );
   });
 
   it('isolates the build from the real database and environment file', () => {

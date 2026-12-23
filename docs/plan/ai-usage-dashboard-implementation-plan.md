@@ -6,7 +6,7 @@ description: Product authority — localhost quota/balance dashboard scope, prov
 
 # AI Usage Dashboard — Implementation Plan
 
-A local dashboard for monitoring Codex, Claude Code, and OpenCode Go quota and DeepSeek and OpenRouter balances.
+A local dashboard for monitoring Codex, Claude Code, Antigravity, and OpenCode Go quota and DeepSeek and OpenRouter balances.
 
 ## 0. Machine validation baseline
 
@@ -54,8 +54,8 @@ No secrets, emails, account IDs, raw auth payloads, or point-in-time quota value
 
 Build a single `localhost-first` dashboard answering three questions: how much subscription quota remains, how much API credit remains, and when a provider needs manual review or replacement.
 
-- Show the current state of all five providers on one screen. OpenCode Go joined the original
-  four on 2026-09-30 (see the [log](../log.md)).
+- Show the current state of all six providers on one screen. OpenCode Go joined the original
+  four on 2026-09-30, and Antigravity joined on 2026-12-23 (see the [log](../log.md)).
 - Store historical snapshots so usage trends can be analyzed without conflating different metric types.
 - Keep credentials and session tokens local and managed by their original source wherever possible.
 - Stay useful when one adapter fails or an upstream format changes.
@@ -67,7 +67,7 @@ The dashboard makes no automatic routing decisions in the MVP. It only presents 
 - **Localhost-first:** UI and API bind explicitly to `127.0.0.1`; not just checking request headers or addresses.
 - **Quota, counters, and money kept separate:** a quota window is a gauge; `total_usage` is a cumulative counter; a balance is a money value per currency. The three are never summed into a single number.
 - **Structured source first:** use documented APIs/provider interfaces. Do not read tokens from auth files, call internal endpoints with extracted tokens, or parse terminal UI when a structured interface is available. Claude quota carries the single exception, and only because no documented interface answers while no session is live: an optional, default-off probe may send a minimal Messages API request with a token the user mints deliberately through `claude setup-token`, and read the undocumented unified rate-limit headers of its response. It never extracts a token from `~/.claude/.credentials.json`, never presents itself as Claude Code, and terminal UI is still never parsed for a value the dashboard stores.
-- **Separate pull and event ingestion:** Codex, DeepSeek, and OpenRouter can be polled; Claude quota arrives via the status line while Claude is active, and additionally from the optional Claude quota probe when the user has enabled it.
+- **Separate pull and event ingestion:** Codex, Antigravity, OpenCode Go, DeepSeek, and OpenRouter can be polled; Claude quota arrives via the status line while Claude is active, and additionally from the optional Claude quota probe when the user has enabled it.
 - **Read-only behavior:** the application only reads provider state, with one exception: the optional Claude quota probe (§3.1) sends `POST /v1/messages`, a real one-token inference request that spends a small amount of the subscription usage it measures. It changes no plan, key, or account setting. Note: the OpenRouter Management Key remains a powerful administrative credential even though the adapter only calls `GET`.
 - **Graceful degradation:** one provider's failure or missing configuration does not fail the other providers.
 - **No raw payload storage:** validate payloads at the boundary, pick the needed fields, then discard the raw payload.
@@ -133,8 +133,8 @@ Added 2026-09-30 (see the [log](../log.md)), delivered from the now archived bri
 
 #### Antigravity
 
-Accepted 2026-12-23 (see the [log](../log.md#2026-12-23)), not implemented yet. The work is specified
-in the [brief](../backlog/ready-for-agent/add-antigravity-quota.md).
+Added 2026-12-23 (see the [log](../log.md#2026-12-23)), delivered from the now archived brief
+[add-antigravity-quota](../backlog/archive/add-antigravity-quota.md).
 
 - Run `agy usage --json`, the CLI's own quota command. It starts no conversation and spends no
   tokens. Its output has no documented schema or stability promise, so any drift is an error and
@@ -143,26 +143,25 @@ in the [brief](../backlog/ready-for-agent/add-antigravity-quota.md).
   servers the user configured in Antigravity, and with the CLI's auto-update and log file off for
   that call. The CLI finds its own sign-in; the dashboard never reads Antigravity's keyring entry,
   token files, or databases.
-- Store every quota group the source reports, each with its 5-hour and weekly window. The groups have
-  separate limits. A window with nothing used has no meaningful reset time, so none is stored.
+- Store every quota group the source reports, each with its 5-hour and weekly window. A group key is
+  1 to 64 letters, digits, `_`, `.`, or `-`; anything else is drift. The groups have separate limits. A window with nothing used has no meaningful reset time, so none is stored.
 - Collection needs no key and no setting. Without `agy` on `PATH`, or without a sign-in, the card is
   `unavailable`. A sign-in that cannot be verified because the network is down is an `error`.
 - AI credits are not reported by this source and stay out of scope.
 
 ### 3.2 Dashboard
 
-- Four provider cards with `healthy`, `stale`, `unavailable`, or `error` status.
-- Codex and Claude Code quota progress bars per window plus reset time; UI labels derive from duration/source, not from array position alone.
+- Six provider cards with `healthy`, `stale`, `unavailable`, or `error` status.
+- Codex, Claude Code, OpenCode Go, and Antigravity quota progress bars per window plus reset time; UI labels derive from duration/source, not from array position alone.
 - DeepSeek balances per currency, plus OpenRouter total credits, total usage, and remaining in USD.
 - `source observed at`, `last successful collection`, and data age per provider.
 - Deterministic `ok`, `watch`, `switch_suggested`, or `unknown` advisories from local per-provider/window/currency thresholds. Every advisory must include a reason; stale/error data must never produce switch recommendations based on old numbers.
 - Overridable initial defaults: quota remaining `<=20%` becomes `watch` and `<=10%` becomes `switch_suggested`; balance thresholds are configured per provider and currency so USD/CNY never mix.
 - Antigravity advisories judge each quota group separately, because the groups have separate limits:
   `switch_suggested` needs every group at its switch threshold, and one group alone gives `watch`.
-  Accepted 2026-12-23, not implemented yet.
-- With Antigravity the grid will hold six cards in three rows: Codex and Claude Code, Antigravity and
-  OpenCode Go, DeepSeek and OpenRouter. Accepted 2026-12-23, not implemented yet. The OpenCode Go
-  **Today** chart is already removed to make that fit; its history stays in the History panel.
+- At a desktop width the grid holds the six cards in three rows: Codex and Claude Code, Antigravity
+  and OpenCode Go, DeepSeek and OpenRouter. The Antigravity card lists its windows under a heading per
+  quota group. OpenCode Go has no **Today** chart; its history is in the History panel.
 - History charts by metric type:
   - quota: latest/min/max utilization per window; never summed as daily usage;
   - OpenRouter: `total_usage` deltas for today/7/30 days only when a pre-period baseline exists;
@@ -177,7 +176,7 @@ in the [brief](../backlog/ready-for-agent/add-antigravity-quota.md).
 - Provide a one-shot command, e.g. `pnpm run collect`, as the single orchestration path for scheduled and manual collection.
 - Run that command every 5 minutes by default via a user-level `systemd` service + timer on Linux, or a per-user launchd LaunchAgent on macOS. Do not rely on in-process Next.js intervals as the primary scheduler. The launchd scope was accepted on 2026-10-07 and implemented the same day; native technical lifecycle checks passed on macOS 15 ARM64, while the user-assisted sleep/wake, logout/login, Login Items, and keyring checks remain open in the [macOS scheduler brief](../backlog/ready-for-agent/schedule-collection-with-launchd-on-macos.md) and the [2026-10-07 log](../log.md#2026-10-07).
 - Optionally serve the dashboard itself with `--with-web`: a user-level web unit at boot on Linux, or a LaunchAgent at login on macOS. macOS agents run only during the user's login session; collection while logged out is outside scope. See the 2026-09-14 and 2026-10-07 decisions in the [log](../log.md).
-- Pull Codex, DeepSeek, and OpenRouter in parallel with independent timeouts; ingest the Claude
+- Pull Codex, Antigravity, OpenCode Go, DeepSeek, and OpenRouter in parallel with independent timeouts; ingest the Claude
   spool in the same run. When the optional Claude quota probe of §3.1 is configured, the spool is
   read first; a fresh spool reading answers the run and no probe is sent. Otherwise the probe joins
   that parallel pull. Its five-minute floor is a property of the probe itself, not of the timer: a
@@ -248,7 +247,7 @@ Decided and implemented 2026-09-15 (see the [log](../log.md)); delivered from th
 - **Recharts** for MVP charts; evaluate bundle size during implementation.
 - **Zod** for validating configuration, adapter payloads, and spool events.
 - **Vitest + Testing Library** for unit/component tests and **Playwright** for browser smoke tests.
-- Pin exact dependency versions via the lockfile and document minimum supported versions for both CLIs.
+- Pin exact dependency versions via the lockfile and document minimum supported versions for the Codex, Claude Code, and Antigravity CLIs.
 
 ### 4.1.1 Managed Linux installation
 
@@ -384,7 +383,7 @@ Attempt status and snapshot freshness are separate concepts and are not stored a
 - The web server binds to `127.0.0.1`. Refresh endpoints accept `POST`, verify same-origin/CSRF, enforce a local rate limit, and never trust `Host`/`X-Forwarded-For` as the sole control.
 - Database, spool, environment, log, and sensitive config files live outside public assets, go into `.gitignore` when inside the tree, and use minimal permissions.
 - Systemd units use an absolute `WorkingDirectory`, a bounded restart policy, timeouts, and umask `0077`. A monotonic timer's first run is anchored with `OnActiveSec=` so every timer start, including a user manager that starts at login, schedules one, rather than relying only on `OnBootSec=`. The collector timer sets no `Persistent=`: its stamp sets `last_trigger`, which systemd 255 uses to disable a past one-shot on re-evaluation ([2026-10-28 log](../log.md#2026-10-28)), and that stamp is the only reason a bare `OnBootSec=` could be disabled before it fired. `Persistent=` catch-up applies only to `OnCalendar=` timers.
-- macOS LaunchAgents run as the logged-in user without the systemd filesystem or syscall sandbox. This weaker posture is accepted for the loopback-only dashboard (2026-10-07). Use absolute runtime paths and an explicit `PATH`, umask `0077`, owner-only plists/logs, and a 120-second collector deadline. Refuse paths resolving under Desktop, Documents, Downloads, or iCloud Drive. Do not promise catch-up after sleep or a bounded web restart count. Re-run the installer after relocating or replacing the Node/Codex runtime. The managed installer and production-checkout runbook remain Linux/systemd-only. The renderer, installer, and isolated harness are implemented; the [2026-10-07 log](../log.md#2026-10-07) records the technical checks that passed and the user-assisted session checks that remain open.
+- macOS LaunchAgents run as the logged-in user without the systemd filesystem or syscall sandbox. This weaker posture is accepted for the loopback-only dashboard (2026-10-07). Use absolute runtime paths and an explicit `PATH`, umask `0077`, owner-only plists/logs, and a 120-second collector deadline. Refuse paths resolving under Desktop, Documents, Downloads, or iCloud Drive. Do not promise catch-up after sleep or a bounded web restart count. Re-run the installer after relocating or replacing the Node, Codex, or `agy` runtime. The managed installer and production-checkout runbook remain Linux/systemd-only. The renderer, installer, and isolated harness are implemented; the [2026-10-07 log](../log.md#2026-10-07) records the technical checks that passed and the user-assisted session checks that remain open.
 - Add macOS 15 ARM64 CI running `pnpm run verify` alongside Linux CI. Real launchd lifecycle proof belongs to the Mac verification checklist, with isolated data, port, logs, and labels. Human sleep/wake, logout/login, and Login Items checks occur after implementation; record unperformed checks explicitly and qualify macOS support claims by the evidence actually obtained.
 - If accessed from a phone later, add authentication, TLS, origin policy, and a private network. The rule governs the application's own listener: the Next.js server stays bound to loopback, and a trusted local daemon may front it. `tailscale serve` is the accepted path — `tailscaled` terminates tailnet HTTPS, tailnet device identity supplies authentication, and the tailnet supplies the private network. The dashboard's same-origin guard is the origin policy, extended by `AUD_ALLOWED_ORIGINS` to accept the exact `https://<machine>.<tailnet>.ts.net:8443` origin (rule decided 2026-10-09, port chosen 2026-10-10), implemented 2026-10-10; the verification record is in the [log](../log.md#2026-10-10) and the operational steps are in [Setup](../operations/setup.md) §6.
 
@@ -431,7 +430,7 @@ The MVP may proceed with unavailable adapters, but acceptance for a given provid
 
 ## 7. MVP acceptance criteria
 
-- One page shows the last known state of all five providers without blocking when one adapter fails or is unconfigured.
+- One page shows the last known state of all six providers without blocking when one adapter fails or is unconfigured.
 - Codex reads quota via `account/rateLimits/read`; it does not read auth files or parse terminal UI.
 - Claude shows quota only from a validated, still-fresh observation — the status-line spool by
   default, or the optional §3.1 probe when the user has configured it. With neither, the card shows
@@ -455,18 +454,18 @@ The MVP may proceed with unavailable adapters, but acceptance for a given provid
 
 ## 9. Top risks and mitigations
 
-| Risk                                      | Mitigation                                                                                                                                                                                                                          |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| CLI format/protocol changes               | Isolated adapters, per-version fixtures, generated schema at discovery, subset validation, version guards, and `error` status on guard failure                                                                                      |
-| Claude idle or account ineligible         | Event timestamps + stale policy; do not promise realtime polling; show unavailable with a setup hint                                                                                                                                |
-| OpenRouter Management Key leak            | `0600` database (§3.5; `0600` environment file until implemented), redaction, only the last four characters ever sent to the UI, same-origin settings routes, document administrative privileges and that backups contain keys      |
-| API rate limits                           | Conservative poll interval, jitter, timeouts, bounded backoff, and last-snapshot cache                                                                                                                                              |
-| Subscription quota mistaken for cost      | Separate quota gauges from money/counters; do not convert to USD                                                                                                                                                                    |
-| DeepSeek balance mistaken for usage       | Label balance changes explicitly and do not compute spend without a transaction/usage API                                                                                                                                           |
-| Reset time missing or already passed      | Nullable field; stale status after reset passes with no new observation; show `unknown` when null; a window the source stops reporting once it resets stays on the card as ended, with no percentage, for at most one window length |
-| Money values off due to floating point    | Decimal strings/scaled integers and decimal-safe calculations                                                                                                                                                                       |
-| Scheduler and web process writing at once | SQLite WAL, `busy_timeout`, short transactions, dedup keys, and overlap tests                                                                                                                                                       |
-| Credential/PII leakage                    | Field allowlists before logging/storage, redaction tests, no raw payloads, localhost binding, and CSRF guards                                                                                                                       |
+| Risk                                      | Mitigation                                                                                                                                                                                                                                                                             |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CLI format/protocol changes               | Isolated adapters, per-version fixtures, generated schema at discovery, subset validation, version guards, and `error` status on guard failure                                                                                                                                         |
+| Claude idle or account ineligible         | Event timestamps + stale policy; do not promise realtime polling; show unavailable with a setup hint                                                                                                                                                                                   |
+| OpenRouter Management Key leak            | `0600` database (§3.5; `0600` environment file until implemented), redaction, only the last four characters ever sent to the UI, same-origin settings routes, document administrative privileges and that backups contain keys                                                         |
+| API rate limits                           | Conservative poll interval, jitter, timeouts, bounded backoff, and last-snapshot cache                                                                                                                                                                                                 |
+| Subscription quota mistaken for cost      | Separate quota gauges from money/counters; do not convert to USD                                                                                                                                                                                                                       |
+| DeepSeek balance mistaken for usage       | Label balance changes explicitly and do not compute spend without a transaction/usage API                                                                                                                                                                                              |
+| Reset time missing or already passed      | Nullable field; stale status after reset passes with no new observation; show `unknown` when null, or `not started` for an unused Antigravity window; a window the source stops reporting once it resets stays on the card as ended, with no percentage, for at most one window length |
+| Money values off due to floating point    | Decimal strings/scaled integers and decimal-safe calculations                                                                                                                                                                                                                          |
+| Scheduler and web process writing at once | SQLite WAL, `busy_timeout`, short transactions, dedup keys, and overlap tests                                                                                                                                                                                                          |
+| Credential/PII leakage                    | Field allowlists before logging/storage, redaction tests, no raw payloads, localhost binding, and CSRF guards                                                                                                                                                                          |
 
 ## 10. Out of scope for MVP
 

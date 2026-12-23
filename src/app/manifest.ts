@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'AI Usage Dashboard',
     short_name: 'AI Usage',
-    description: 'Local dashboard for Codex and Claude Code quota and DeepSeek/OpenRouter balance.',
+    description: 'Local dashboard for AI subscription quota and prepaid API balance.',
     start_url: '/',
     display: 'standalone',
     background_color: '#f7f7f8',

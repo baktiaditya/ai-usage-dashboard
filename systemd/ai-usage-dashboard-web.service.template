@@ -23,7 +23,7 @@ Restart=on-failure
 RestartSec=5
 
 # Same PATH and CODEX_HOME as the collector: manual refresh runs the collector
-# in-process, and the Codex adapter spawns `codex` by name.
+# in-process, and its adapters spawn `codex` and `agy` by name.
 Environment=PATH=__PATH__
 Environment=CODEX_HOME=__CODEXHOME__
 

@@ -15,8 +15,9 @@ import type { AppConfig } from '../config';
 import type { Advisory, AdvisoryReason, CardStatus, Provider } from '../domain';
 import type { StoredSnapshot } from '../db/repository';
 import { compareMoney, formatMoney, toMoney } from '../money';
+import { labelGroup, labelWindow } from '../queries/labels';
 
-/** Ranked so the worst finding decides the overall state. */
+/** Ranked so the worst finding decides the state; across Antigravity's groups, see `acrossGroups`. */
 const SEVERITY: Record<Advisory['state'], number> = {
   ok: 0,
   watch: 1,
@@ -82,6 +83,15 @@ function quotaThresholdsFor(
   return { watchAtOrBelowPercent: 20, switchAtOrBelowPercent: 10 };
 }
 
+/**
+ * Antigravity's groups are separate allowances, so a spent one leaves the
+ * others usable: switching away is worth suggesting only once all are spent.
+ */
+function acrossGroups(groups: readonly Advisory['state'][]): Advisory['state'] {
+  if (groups.length > 0 && groups.every((g) => g === 'switch_suggested')) return 'switch_suggested';
+  return groups.some((g) => g !== 'ok') ? 'watch' : 'ok';
+}
+
 function quotaAdvisory(provider: Provider, snapshot: StoredSnapshot, config: AppConfig): Advisory {
   const providerThreshold = quotaThresholdsFor(config, provider);
   const reasons: AdvisoryReason[] = [];
@@ -110,30 +120,41 @@ function quotaAdvisory(provider: Provider, snapshot: StoredSnapshot, config: App
     });
   }
 
+  /** The worst window of each bucket. */
+  const buckets = new Map<string, Advisory['state']>();
   for (const w of snapshot.windows) {
     const t = quotaThresholdsFor(config, provider, w);
     const remaining = clampPercent(100 - w.usedPercent);
-    const subject = `${w.bucketId}:${w.windowKind}`;
+    const group = labelGroup(provider, w.bucketId);
+    const subject =
+      group === null ? `${w.bucketId}:${w.windowKind}` : `${labelWindow(w)} · ${group}`;
+    let finding: Advisory['state'] = 'ok';
     if (remaining <= t.switchAtOrBelowPercent) {
-      state = worst(state, 'switch_suggested');
+      finding = 'switch_suggested';
       reasons.push({
         subject,
         metric: 'quota_remaining_percent',
         observed: `${remaining.toFixed(1)}%`,
         threshold: `<= ${t.switchAtOrBelowPercent}%`,
-        message: `Only ${remaining.toFixed(1)}% of this window remains (switch threshold ${t.switchAtOrBelowPercent}%).`,
+        message: `${group === null ? 'Only' : `${group}: only`} ${remaining.toFixed(1)}% of this window remains (switch threshold ${t.switchAtOrBelowPercent}%).`,
       });
     } else if (remaining <= t.watchAtOrBelowPercent) {
-      state = worst(state, 'watch');
+      finding = 'watch';
       reasons.push({
         subject,
         metric: 'quota_remaining_percent',
         observed: `${remaining.toFixed(1)}%`,
         threshold: `<= ${t.watchAtOrBelowPercent}%`,
-        message: `${remaining.toFixed(1)}% of this window remains (watch threshold ${t.watchAtOrBelowPercent}%).`,
+        message: `${group === null ? '' : `${group}: `}${remaining.toFixed(1)}% of this window remains (watch threshold ${t.watchAtOrBelowPercent}%).`,
       });
     }
+    buckets.set(w.bucketId, worst(buckets.get(w.bucketId) ?? 'ok', finding));
   }
+  const states = [...buckets.values()];
+  state = worst(
+    state,
+    provider === 'antigravity' ? acrossGroups(states) : states.reduce(worst, 'ok'),
+  );
 
   if (reasons.length === 0) {
     reasons.push({

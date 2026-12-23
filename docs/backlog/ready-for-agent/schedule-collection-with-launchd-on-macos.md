@@ -98,7 +98,7 @@ The dated test-host probe is recorded in the
 [2026-10-07 log entry](../../log.md#2026-10-07), under **Machine discovery**. Resolve the active
 runtime paths at implementation time; that observation does not establish scheduler proof.
 
-- Resolve the active absolute Node/tsx/Codex paths at installation and bake an explicit `PATH`.
+- Resolve the active absolute Node/tsx/Codex/`agy` paths at installation and bake an explicit `PATH`.
   LaunchAgents must not depend on `.zshrc`, nvm shell initialization, or the pnpm shell plugin.
   Document reinstalling after moving/removing the baked runtime. Merely selecting another nvm
   version does not rewrite an installed agent's paths.
@@ -160,6 +160,7 @@ Accepted approach; implement only this brief's scope.
      `/Users/<you>/Library/Logs/ai-usage-dashboard`. launchd does not expand `~`.
    - Neither template sets `AbandonProcessGroup`. With its default, launchd kills processes left
      in the job's process group when the job exits, which reaps a stray `codex app-server` child.
+     It does not reach `agy`, which leads its own process group and runs to its own end.
    - Collector: `StartInterval` = interval × 60, `RunAtLoad` true, `ProcessType` `Background`,
      `LowPriorityIO` true. Per `launchd.plist(5)`, a `StartInterval` firing that falls while the
      Mac is asleep is missed, not coalesced. Wake-time coalescing applies only to
@@ -427,6 +428,9 @@ labels, and restore commands use only the fixture database. Do not run the check
 - the "Background Items Added" notification and the name shown under Login Items, and that
   switching it off leaves the label unloaded and `--status` saying so;
 - a Codex reading with the default `file` credential store, and, if available, with `keyring`;
+- an Antigravity reading, with `agy` signed in. The adapter runs `agy` with a separate `HOME`, which
+  may hide the login Keychain; a signed-in CLI that reads `not_configured` on the card shows that it
+  does. Record the result here and in Setup §2;
 - the macOS version tested. A third-party report describes `bootstrap` returning error 5 on
   macOS 26 with nothing loaded, while the legacy `launchctl load -w` worked. If that reproduces,
   record it, and decide on a fallback then rather than guessing now.

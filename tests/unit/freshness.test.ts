@@ -50,6 +50,7 @@ describe('freshness budgets', () => {
     // 3 missed intervals x 5 minutes.
     expect(maxAgeMs('codex', 'codex-cli/0.154.0', config)).toBe(15 * 60_000);
     expect(maxAgeMs('deepseek', 'deepseek-api/user-balance', config)).toBe(15 * 60_000);
+    expect(maxAgeMs('antigravity', 'antigravity-cli/1.0.0', config)).toBe(15 * 60_000);
   });
 
   it('gives the event-driven source its own, longer budget', () => {

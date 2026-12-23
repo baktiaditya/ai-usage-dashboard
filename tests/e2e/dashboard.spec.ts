@@ -11,9 +11,9 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'AI Usage Dashboard' })).toBeVisible();
 });
 
-const DISPLAY_ORDER = ['codex', 'claude', 'opencode_go', 'deepseek', 'openrouter'];
+const DISPLAY_ORDER = ['codex', 'claude', 'antigravity', 'opencode_go', 'deepseek', 'openrouter'];
 
-test('shows all five providers on one screen, quota before balance', async ({ page }) => {
+test('shows all six providers on one screen, quota before balance', async ({ page }) => {
   for (const provider of DISPLAY_ORDER) {
     await expect(page.getByTestId(`card-${provider}`)).toBeVisible();
   }
@@ -27,15 +27,36 @@ test('shows all five providers on one screen, quota before balance', async ({ pa
   );
 });
 
+test('lays the six cards out in three rows of two on a desktop', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'one column on a phone');
+  const boxes = await page
+    .locator('[data-testid^="card-"]')
+    .evaluateAll((els) =>
+      els.map((el) => ({ id: el.dataset['testid'], ...el.getBoundingClientRect().toJSON() })),
+    );
+  const rows = new Map<number, { id: string; x: number }[]>();
+  for (const box of boxes) rows.set(box.y, [...(rows.get(box.y) ?? []), box]);
+  expect(
+    [...rows]
+      .sort(([a], [b]) => a - b)
+      .map(([, row]) => row.sort((a, b) => a.x - b.x).map((b) => b.id)),
+  ).toEqual([
+    ['card-codex', 'card-claude'],
+    ['card-antigravity', 'card-opencode_go'],
+    ['card-deepseek', 'card-openrouter'],
+  ]);
+});
+
 test('renders every card state', async ({ page }) => {
   // Seeded deliberately: healthy / unavailable / stale / error.
   await expect(page.getByTestId('status-codex')).toHaveText(/Healthy/);
+  await expect(page.getByTestId('status-antigravity')).toHaveText(/Healthy/);
   await expect(page.getByTestId('status-opencode_go')).toHaveText(/Healthy/);
   await expect(page.getByTestId('status-claude')).toHaveText(/Unavailable/);
   await expect(page.getByTestId('status-deepseek')).toHaveText(/Stale/);
   await expect(page.getByTestId('status-openrouter')).toHaveText(/Error/);
 
-  await expect(page.getByTestId('summary-counts')).toContainText('2 healthy');
+  await expect(page.getByTestId('summary-counts')).toContainText('3 healthy');
 });
 
 test('renders both Codex quota windows with reset times', async ({ page }) => {
@@ -63,6 +84,27 @@ test('renders the three OpenCode Go windows, and watches the one running low', a
   await expect(page.getByTestId('advisory-opencode_go')).toHaveText(/Watch/);
   // Percentages only: the source reports no dollars, and none are derived.
   await expect(page.getByTestId('card-opencode_go')).not.toContainText('$');
+});
+
+test('lists the Antigravity windows by group, and only watches while one group is left', async ({
+  page,
+}) => {
+  const card = page.getByTestId('card-antigravity');
+  const gemini = card.getByRole('group', { name: 'Gemini' });
+  const other = card.getByRole('group', { name: 'Claude and GPT' });
+  const short = gemini.getByTestId('window-antigravity-gemini-5h');
+  await expect(short).toContainText('5 hour');
+  await expect(short).toContainText('used 92.0%');
+  await expect(short).toContainText('resets');
+  await expect(gemini.getByTestId('window-antigravity-gemini-weekly')).toContainText('7 day');
+  const unused = other.getByTestId('window-antigravity-3p-5h');
+  await expect(unused).toContainText('not started');
+  await expect(unused).not.toContainText('reset');
+  await expect(other.getByTestId('window-antigravity-3p-weekly')).toContainText('used 31.0%');
+
+  await expect(page.getByTestId('advisory-antigravity')).toHaveText(/Watch/);
+  await card.getByText(/Why watch/).click();
+  await expect(card).toContainText('5 hour · Gemini');
 });
 
 test('gives the OpenCode Go card the same width as the Codex card', async ({ page }) => {
@@ -153,6 +195,16 @@ test('history charts every OpenCode Go window by its label', async ({ page }) =>
   await expect(legend).not.toContainText('go · ');
 });
 
+test('history names the Antigravity group of every window', async ({ page }) => {
+  await page.getByTestId('history-provider-antigravity').click();
+  await expect(page.getByTestId('history-quota-chart')).toBeVisible({ timeout: 10_000 });
+  const legend = page.getByTestId('history-quota-chart').locator('ul').last();
+  for (const group of ['Gemini', 'Claude and GPT']) {
+    await expect(legend).toContainText(`5 hour · ${group}`);
+    await expect(legend).toContainText(`7 day · ${group}`);
+  }
+});
+
 test('history states insufficient data rather than drawing a zero line', async ({ page }) => {
   await page.getByTestId('history-provider-claude').click();
   await page.getByTestId('range-30d').click();
@@ -208,7 +260,7 @@ test('switching history keeps the panel in place while the next selection loads'
 test('every card heading carries its provider mark, hidden from assistive technology', async ({
   page,
 }) => {
-  for (const provider of ['codex', 'claude', 'deepseek', 'openrouter', 'opencode_go']) {
+  for (const provider of DISPLAY_ORDER) {
     const logo = page.getByTestId(`card-${provider}`).locator('h2').getByTestId(`logo-${provider}`);
     await expect(logo).toBeVisible();
     await expect(logo).toHaveAttribute('aria-hidden', 'true');
@@ -237,6 +289,15 @@ test('the OpenRouter mark turns lime only on a dark surface', async ({ page }) =
   expect(darkFill).toBe('rgb(200, 255, 0)');
 });
 
+test('the Antigravity mark keeps its blue on both themes', async ({ page }) => {
+  // An undefined color token would fall back to black, invisible on a dark card.
+  const path = page.getByTestId('logo-antigravity').locator('path');
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    expect(await path.evaluate((el) => getComputedStyle(el).fill)).toBe('rgb(49, 134, 255)');
+  }
+});
+
 test('serves an SVG favicon', async ({ page, request }) => {
   const href = await page.locator('link[rel="icon"]').first().getAttribute('href');
   expect(href).toBeTruthy();
@@ -257,11 +318,11 @@ test('the refresh endpoint rejects GET', async ({ request }) => {
   expect(res.status()).toBe(405);
 });
 
-test('the overview API returns all five providers and leaks nothing', async ({ request }) => {
+test('the overview API returns all six providers and leaks nothing', async ({ request }) => {
   const res = await request.get('/api/overview');
   expect(res.ok()).toBe(true);
   const body = await res.text();
-  expect(JSON.parse(body).cards).toHaveLength(5);
+  expect(JSON.parse(body).cards).toHaveLength(6);
   expect(body).not.toMatch(/sk-[A-Za-z0-9]{8,}/);
   expect(body).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
   expect(body).not.toContain('accountId');

@@ -14,6 +14,7 @@ Supported providers, with quota and money kept separate:
 | --------------- | ------------------------------------------------------ | ------------------------------------------- |
 | **Codex**       | Codex CLI interface                                    | quota gauge per window                      |
 | **Claude Code** | status-line bridge → local spool; optional quota probe | quota gauge per window                      |
+| **Antigravity** | Antigravity CLI (`agy usage`)                          | quota gauge per group and window            |
 | **OpenCode Go** | OpenCode Go usage API                                  | quota gauge per window                      |
 | **DeepSeek**    | DeepSeek balance API                                   | money balance per currency                  |
 | **OpenRouter**  | OpenRouter credits API                                 | money: credits, cumulative usage, remaining |
@@ -62,7 +63,7 @@ bash scripts/install.sh
 The installer resolves the highest stable release reachable from `main`, or the exact
 `--version vX.Y.Z` you name, reports the tag and commit, installs and health-checks the units,
 runs one collection, and prints the loopback URL. Provider accounts are not needed: keys are
-entered later in Settings, and Codex stays with the Codex CLI.
+entered later in Settings, and Codex and Antigravity stay with their own CLIs.
 
 Starting at boot and surviving logout stay opt-in. Add `--enable-linger`, or run
 `loginctl enable-linger "$USER"` yourself; the installer reports the current state either way.
@@ -103,12 +104,13 @@ installing from a checkout you manage yourself.
   toolchain yourself.
 - For each provider you want to see:
   - the Codex CLI, signed in;
+  - the Antigravity CLI (`agy`), signed in;
   - Claude Code;
   - an API key for DeepSeek, OpenRouter (a _Management_ key), or OpenCode Go.
 
   None of these is needed to install. A key-based provider or Claude Code that you have not
-  set up shows as `unavailable` with a setup hint, and so does Codex when no `codex` is on
-  `PATH`.
+  set up shows as `unavailable` with a setup hint, and so does Codex or Antigravity when its
+  CLI is not on `PATH`.
 
 #### 1. Get the code and toolchain
 
@@ -131,7 +133,7 @@ pnpm run start
 
 Open the local URL that `pnpm run start` prints. The server binds to loopback only.
 `pnpm run collect` exits `1` when any provider errored. A provider you have not set up, including
-Codex without its CLI, is `unavailable` rather than an error. Every other provider's result is
+Codex or Antigravity without its CLI, is `unavailable` rather than an error. Every other provider's result is
 still saved, so a fresh install can continue past a failure.
 
 #### 3. Connect your providers
@@ -139,7 +141,10 @@ still saved, so a fresh install can continue past a failure.
 - **Codex:** sign in to the Codex CLI with `codex login`. The dashboard reads quota through the CLI
   and has nothing to configure. `codex` must be on `PATH` in the shell that runs the collector
   or the systemd installer; a CLI installed under a different nvm Node version is not found
-  ([Setup §2](docs/operations/setup.md#2-codex)).
+  ([Setup §2](docs/operations/setup.md#codex)).
+- **Antigravity:** sign in to the Antigravity CLI with `agy login`. There is nothing else to
+  configure, and `agy` must be on `PATH` in the same way. The sign-in must be in the system keyring.
+  This card is untested on macOS ([Setup §2](docs/operations/setup.md#antigravity)).
 - **Claude Code:** run `pnpm run claude:install-statusline` to preview the change, then run it
   again with `--apply`. Start a Claude Code session and send one prompt. An optional quota probe
   reads quota while no session runs, but it sends real inference that counts toward your

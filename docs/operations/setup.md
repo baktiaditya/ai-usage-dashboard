@@ -6,13 +6,13 @@ description: Install, per-provider setup, systemd timer, config reference, and t
 
 # Setup
 
-A localhost-only dashboard for Codex and Claude Code subscription quota, and for
-DeepSeek and OpenRouter prepaid balance.
+A localhost-only dashboard for Codex, Claude Code, Antigravity, and OpenCode Go
+subscription quota, and for DeepSeek and OpenRouter prepaid balance.
 
 It is designed to be useful before you configure anything. With an empty
 environment every provider renders as `unavailable` with a setup hint, and each
 one starts reporting the moment its source becomes available. You never have to
-provision all four to get value from one.
+provision all six to get value from one.
 
 ---
 
@@ -64,6 +64,7 @@ Nothing runtime-related is stored inside the repository.
 | ----------------- | ---------------------------------------------------------------- | ---------------------- |
 | Database          | `~/.local/share/ai-usage-dashboard/usage.db`                     | `0600`                 |
 | Claude spool      | `~/.local/share/ai-usage-dashboard/spool/claude-statusline.json` | `0600`                 |
+| `agy` home        | `~/.local/share/ai-usage-dashboard/agy-home/` (§2)               | `0700`                 |
 | Data directory    | `~/.local/share/ai-usage-dashboard/`                             | `0700`                 |
 | Provider keys     | inside the database, saved from Settings (§4)                    | `0600` (the database)  |
 | Optional settings | `~/.config/ai-usage-dashboard/collector.env`                     | `0600` (you create it) |
@@ -133,7 +134,11 @@ looks right.
 
 ---
 
-## 2. Codex
+## 2. Codex and Antigravity
+
+Both cards read quota through a CLI that you have signed in. Neither has a key or a switch in Settings.
+
+### Codex
 
 Nothing to configure. The adapter spawns `codex app-server`, performs the
 official JSON-RPC handshake, and calls `account/rateLimits/read`.
@@ -157,6 +162,48 @@ Verify:
 codex --version
 pnpm run collect
 ```
+
+### Antigravity
+
+Install the Antigravity CLI and sign in with `agy login`. The collector then runs `agy usage --json`
+on every pass. That command starts no conversation and spends no tokens.
+
+The card lists the windows of each quota group, "Gemini" and "Claude and GPT", under its own
+heading. Each group has a 5-hour and a 7-day window with the percentage **used** and its reset time. A
+window with nothing used reads `not started`, because the CLI reports no real reset time for it. A
+group the CLI adds later appears under its own key, provided the key is 1 to 64 letters, digits, `_`,
+`.`, or `-`; any other key is a `schema_mismatch`. AI credits are not reported by this source.
+
+The groups have separate limits, so the advisory judges each one alone. One group at its limit gives
+**Watch**; **Switch suggested** needs every group at its switch threshold.
+
+Every call runs with its own `HOME`, the `agy-home` directory in the data directory (§1), and with the
+CLI's auto-update and log file off. That way a collection starts none of the MCP servers you configured
+in Antigravity, never updates the CLI, and leaves no log with your account email. The CLI keeps a
+small state of its own in that directory, about 1 MB, and it can be deleted at any time. The dashboard
+never reads Antigravity's keyring entry, token files, or databases.
+
+| Card shows                       | Meaning                                                                |
+| -------------------------------- | ---------------------------------------------------------------------- |
+| `unavailable` · `cli_not_found`  | no `agy` on the collector's `PATH`                                     |
+| `unavailable` · `not_configured` | not signed in, or the sign-in is not in the system keyring             |
+| `error` · `network_error`        | the sign-in could not be verified, for example during a network outage |
+| `error` · `upstream_error`       | signed in, but `agy usage` failed                                      |
+| `error` · `timeout`              | the calls together took more than 20 seconds                           |
+| `error` · `schema_mismatch`      | the output changed shape; nothing from it was stored                   |
+
+The sign-in must be in the system keyring. Where no keyring is reachable, `agy` keeps it in a file under
+your real `HOME`, which the separate one does not see, so the card reads `not_configured`.
+
+An installed service keeps the `PATH` from install time, so re-run the installer after installing the
+CLI: `scripts/install-systemd.sh --install --enable --with-web` for a manual installation, or the steps
+in [§12](#adding-antigravity-to-an-existing-installation) for a managed one.
+
+Minimum supported version: **`agy` 1.6.3**, the version the adapter is live-verified against on
+Linux ([M0 Discovery](../discovery/m0-discovery.md)). Older releases are untested. The JSON has no
+documented schema, so a CLI release that changes it shows up as `schema_mismatch` rather than as a
+wrong number. On **macOS** the card is untested: the separate `HOME` may hide the login Keychain,
+and a signed-in CLI would then read `not_configured`.
 
 ---
 
@@ -481,11 +528,13 @@ The generated unit uses absolute paths for `node` and `tsx` (a user service has
 no `PATH` from your shell), `UMask=0077`, a bounded `TimeoutStartSec`, and a
 restricted sandbox (`ProtectSystem=strict`, `ProtectHome=read-only`, with only
 the data directory and `CODEX_HOME` writable). Absolute paths alone are not
-enough for Codex: the adapter spawns `codex` by name, and an nvm-installed
-`codex` is a `#!/usr/bin/env node` script, so the installer also bakes a `PATH`
-covering the `node` and `codex` directories found at install time. `codex
+enough for Codex and Antigravity: their adapters spawn `codex` and `agy` by name,
+and an nvm-installed `codex` is a `#!/usr/bin/env node` script, so the installer
+also bakes a `PATH` covering the `node`, `codex`, and `agy` directories found at
+install time. It warns and continues when either CLI is missing. `codex
 app-server` exits early when `~/.codex` is read-only, hence the second writable
-path. Re-run the installer after switching Node versions with nvm.
+path. Re-run the installer after installing either CLI, and after switching Node
+versions with nvm.
 
 The first collection is anchored to the timer's own activation with `OnActiveSec=2min`: it starts
 two minutes after the user manager starts the timer, whether that is at boot with linger or at
@@ -563,9 +612,9 @@ installed with; an overridden run never touches the production labels. `--instal
 `--enable` disables each installed label, because launchd loads every plist in
 `~/Library/LaunchAgents` at login unless its label is disabled.
 
-The installer resolves absolute `node`, `tsx`, and `codex` paths and bakes an explicit
+The installer resolves absolute `node`, `tsx`, `codex`, and `agy` paths and bakes an explicit
 `PATH` and `CODEX_HOME` into the plists, so a LaunchAgent never depends on `.zshrc` or an
-nvm shell hook. Re-run the installer after moving or replacing the Node or Codex runtime:
+nvm shell hook. Re-run the installer after moving or replacing Node, Codex, or Antigravity:
 selecting another nvm version does not rewrite an installed agent's paths. The collector
 also has a hard 120-second whole-run deadline, matching systemd's `TimeoutStartSec=120`,
 because launchd never starts the next interval while a hung run is still alive.
@@ -602,7 +651,7 @@ Codex credentials follow the Codex CLI's own store. With the default
 `cli_auth_credentials_store = "file"`, the token lives in `$CODEX_HOME/auth.json`, which an
 agent reads like any file. With `keyring` or `auto`, it lives in your login Keychain;
 whether an agent in `gui/<uid>` can read that is **untested** and must be confirmed on your
-Mac before relying on it.
+Mac before relying on it. Antigravity is **untested** on macOS for a similar reason (§2).
 
 ---
 
@@ -756,7 +805,7 @@ Every value has a safe default; all are optional.
 
 | Variable                           | Default                                      | Notes                                                                                                        |
 | ---------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `AUD_DATA_DIR`                     | `~/.local/share/ai-usage-dashboard`          | database + spool; absolute or `~/…`                                                                          |
+| `AUD_DATA_DIR`                     | `~/.local/share/ai-usage-dashboard`          | database, spool, and `agy-home/`; absolute or `~/…`                                                          |
 | `AUD_TIMEZONE`                     | system timezone, `UTC` fallback              | the zone Node resolves; only affects calendar-day boundaries in history                                      |
 | `AUD_HOST`                         | `127.0.0.1`                                  | loopback only; anything else is rejected                                                                     |
 | `AUD_PORT`                         | `3838`                                       | `pnpm run start` and the web unit bind to it                                                                 |
@@ -792,7 +841,9 @@ AUD_THRESHOLDS='{"quota":{"codex:secondary":{"watchAtOrBelowPercent":30,"switchA
 ```
 
 A quota window uses the most specific key present: `provider:bucket:window`,
-then `provider:window`, then `provider`, then `default`. Balance keys are
+then `provider:window`, then `provider`, then `default`. For Antigravity the bucket is the
+quota group, `gemini` or `3p`, and the window is `5h` or `weekly`, as in
+`antigravity:gemini:5h`. Balance keys are
 `provider:CURRENCY`, with amounts as decimal strings so they compare exactly.
 An override that does not parse, names an unknown provider, or sets `switch`
 above `watch` stops startup with a configuration error instead of being ignored.
@@ -846,11 +897,12 @@ pnpm run test:e2e        # browser smoke, desktop and mobile
 pnpm run test:live       # opt-in; skips any gate whose key is not saved
 ```
 
-`pnpm run test:live` talks to the real CLI and real endpoints, with the keys saved
-in the database `AUD_DATA_DIR` names. It asserts shape and reachability only,
-prints no observed value or key, and never writes a fixture. With a Claude token
-saved, it sends one quota probe (§3) through the same five-minute claim as the
-collector, writing only that claim, and skips inside the interval.
+`pnpm run test:live` talks to the real Codex and Antigravity CLIs and real
+endpoints, with the keys saved in the database `AUD_DATA_DIR` names. It asserts
+shape and reachability only, prints no observed value or key, and never writes a
+fixture. With a Claude token saved, it sends one quota probe (§3) through the same
+five-minute claim as the collector, writing only that claim, and skips inside the
+interval.
 
 Confirm the listener:
 
@@ -925,8 +977,8 @@ the entry for the version it replaces. Approvals stay pinned to exact versions.
 
 ## 11. What this application never does
 
-- read `~/.codex/auth.json`, extract an OAuth token, or call a provider backend
-  with an extracted credential;
+- read `~/.codex/auth.json`, Antigravity's keyring entry, token files, or databases,
+  extract an OAuth token, or call a provider backend with an extracted credential;
 - store a raw provider payload, an email, an account ID, or the full status-line
   input. The only keys it stores are the DeepSeek and OpenRouter keys and the
   optional Claude token saved in Settings, and only in its database;
@@ -1039,10 +1091,28 @@ re-run the existing unit installer from the active release
 (`<root>/current/scripts/install-systemd.sh --install --with-web`), then update the recorded
 configuration by reinstalling with the bootstrap.
 
-The Codex location is captured before the private Node is selected. The generated units bake
-a `PATH` covering the managed Node and the `codex` directory found at install time, and keep
-`CODEX_HOME` writable, exactly as §5 describes. An absent Codex CLI is a setup hint, not an
-install failure.
+The Codex and Antigravity locations are captured before the private Node is selected. The
+generated units bake a `PATH` covering the managed Node and the `codex` and `agy` directories
+found at install time, and keep `CODEX_HOME` writable, exactly as §5 describes. An absent CLI
+is a setup hint, not an install failure.
+
+#### Adding Antigravity to an existing installation
+
+`update` cannot add the `agy` directory, because the release you update from performs the update and
+does not know about it. The same holds when you install the CLI later. Sign in with `agy login`, then
+re-run the installer once, **after** the update, from a shell that has `agy` on its `PATH`. Name the
+version that is installed now, because a repair refuses another release, and stop the dashboard and its
+timer first, because it refuses a database that is in use:
+
+```bash
+ai-usage-dashboard status      # note the installed version, vX.Y.Z
+systemctl --user stop ai-usage-dashboard-collector.timer ai-usage-dashboard-collector.service \
+  ai-usage-dashboard-web.service
+curl -fsSL https://raw.githubusercontent.com/baktiaditya/ai-usage-dashboard/vX.Y.Z/scripts/install.sh \
+  | bash -s -- --version vX.Y.Z
+```
+
+The repair starts both again. It fills in a missing directory only; one that is already recorded stays.
 
 ### Lifecycle semantics
 

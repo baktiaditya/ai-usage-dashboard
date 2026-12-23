@@ -2,12 +2,32 @@
 
 ## 2026-12-23
 
+- **Update**: the Antigravity provider is implemented in the second of the brief's two pull requests,
+  not merged or deployed yet. The card sits between Claude Code and OpenCode Go, so the grid holds six
+  cards in three rows. [Plan §3.1 and §3.2](plan/ai-usage-dashboard-implementation-plan.md) and
+  [Setup](operations/setup.md#antigravity) §2 state the delivered rules, the
+  [M0 gate](discovery/m0-discovery.md) is closed by a live collection on Linux, and the
+  [brief](backlog/archive/add-antigravity-quota.md) is archived.
+  - **Stricter than the brief:** a group key must be 1 to 64 letters, digits, `_`, `.`, or `-`.
+    Anything else is `schema_mismatch`, so a key always works in `AUD_THRESHOLDS` and free text from
+    the CLI, such as an address, can never be stored as one.
+  - **After review:** a reset time without an offset is `schema_mismatch`, an `agy` that gets no file
+    descriptors is `process_failed`, and Setup names `agy` 1.6.3 as the minimum supported version. Known
+    limit: `agy` leads its own process group, so Ctrl-C on a manual collection, or launchd stopping the
+    job, does not reach it.
+  - **Existing installs:** migration `0005` rebuilds the attempt and snapshot tables, so back up
+    first. The units keep the `PATH` from their last install, so the card reads `cli_not_found` until
+    the installer has run again with `agy` on `PATH`. A managed installation does that with a repair
+    run after the update ([Setup §12](operations/setup.md#configuration)).
+  - **Unproven:** macOS, where the separate `HOME` may hide the login Keychain. The
+    [launchd brief](backlog/ready-for-agent/schedule-collection-with-launchd-on-macos.md) carries the
+    check.
 - **Decision**: add Antigravity as a sixth provider ([#64](https://github.com/baktiaditya/ai-usage-dashboard/issues/64)). The user settled the scope: one card named
   Antigravity with both quota groups; `agy usage --json` as the source, collected automatically when
   the CLI is installed and signed in; an unused window shown as `not started`; new groups accepted;
   AI credits out of scope; Linux supported, and macOS included but marked untested.
   [Plan §3.1 and §3.2](plan/ai-usage-dashboard-implementation-plan.md) carry the contract, and the
-  [brief](backlog/ready-for-agent/add-antigravity-quota.md) specifies the work in two pull requests.
+  [brief](backlog/archive/add-antigravity-quota.md) specifies the work in two pull requests.
   - **Advisory:** the two groups have separate limits, so one exhausted group must not advise leaving
     a provider whose other group is free. `switch_suggested` needs every group at its switch
     threshold; one group alone gives `watch`.

@@ -91,6 +91,7 @@ import {
   assertPortFree,
   backupDestination,
   buildEnv,
+  captureAgyDir,
   captureCodex,
   databaseHolders,
   ensureMode,
@@ -516,9 +517,14 @@ function resolveInstallConfig(
   releasePath: string,
   runtime: RuntimeRecord,
 ): InstalledConfig {
+  const agyDir = captureAgyDir(process.env);
+  const agy = agyDir === null ? {} : { agyDir };
   if (state !== null) {
-    validateInstalledConfig(state.config);
-    return state.config;
+    // A repair fills in an agy directory the state does not have, which is how
+    // an installation from before this key gains one. A recorded one is kept.
+    const repaired: InstalledConfig = { ...agy, ...state.config };
+    validateInstalledConfig(repaired);
+    return repaired;
   }
   const probe = probeConfig(releasePath, runtime);
   const codex = captureCodex(process.env);
@@ -531,6 +537,7 @@ function resolveInstallConfig(
     intervalMinutes: probe.intervalMinutes,
     codexHome: codex.codexHome,
     codexDir: codex.codexDir,
+    ...agy,
   };
   validateInstalledConfig(config);
   if (isPhysicallyInside(config.dataDir, root) || isPhysicallyInside(config.databasePath, root)) {
@@ -637,6 +644,11 @@ async function cmdInstall(
   installDependencies(staged.path, staged.runtime);
 
   const config = resolveInstallConfig(root, state, staged.path, staged.runtime);
+  if (config.agyDir === undefined) {
+    process.stderr.write(
+      'warning: agy not found on PATH; the Antigravity card will read unavailable until you install it and re-run this installer\n',
+    );
+  }
   buildRelease(root, staged.path, staged.runtime, config);
   nativeSmokeTest(staged.path, staged.runtime);
 
@@ -947,7 +959,7 @@ function printInstallSummary(
       `  timer    : ${activeState(COLLECTOR_TIMER)} (${enabledState(COLLECTOR_TIMER)})`,
       `  linger   : ${linger}`,
       '',
-      'Connect providers in Settings, or sign in with the Codex CLI; no provider',
+      'Connect providers in Settings, or sign in with the Codex or Antigravity CLI; no provider',
       'account is needed for the installation itself.',
       launcherOnPath
         ? ''

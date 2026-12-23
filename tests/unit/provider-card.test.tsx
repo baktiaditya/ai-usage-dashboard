@@ -190,12 +190,106 @@ describe('quota card', () => {
   });
 });
 
+describe('Antigravity card', () => {
+  const window = (
+    bucketId: string,
+    windowKind: '5h' | 'weekly',
+    usedPercent: number,
+    resetsAt: string | null,
+  ): ProviderCard['windows'][number] => ({
+    bucketId,
+    windowKind,
+    usedPercent,
+    remainingPercent: 100 - usedPercent,
+    windowDurationMinutes: windowKind === '5h' ? 300 : 10080,
+    label: windowKind === '5h' ? '5 hour' : '7 day',
+    resetsAt,
+    resetPassed: false,
+  });
+  const antigravity = (overrides: Partial<ProviderCard> = {}) =>
+    card({
+      provider: 'antigravity',
+      label: 'Antigravity',
+      // The source lists the weekly window first.
+      windows: [
+        window('gemini', 'weekly', 42, '2026-09-19T00:00:00.000Z'),
+        window('gemini', '5h', 75, '2026-09-12T17:00:00.000Z'),
+        window('3p', 'weekly', 12.5, '2026-09-18T00:00:00.000Z'),
+        window('3p', '5h', 0, null),
+      ],
+      ...overrides,
+    });
+
+  it('lists the windows under their group, shortest first, each with its own test id', () => {
+    const { container } = renderCard(antigravity());
+
+    const gemini = screen.getByRole('group', { name: 'Gemini' });
+    const other = screen.getByRole('group', { name: 'Claude and GPT' });
+    const ids = (el: Element) =>
+      [...el.querySelectorAll('[data-testid^="window-"]')].map((w) =>
+        w.getAttribute('data-testid'),
+      );
+    expect(ids(gemini)).toEqual([
+      'window-antigravity-gemini-5h',
+      'window-antigravity-gemini-weekly',
+    ]);
+    expect(ids(other)).toEqual(['window-antigravity-3p-5h', 'window-antigravity-3p-weekly']);
+    expect(ids(container)).toHaveLength(4);
+
+    const short = screen.getByTestId('window-antigravity-gemini-5h');
+    expect(short).toHaveTextContent(/^5 hour25\.0%left/);
+    expect(short).toHaveTextContent('used 75.0%');
+    expect(short).toHaveTextContent('resets 13 Sept 2026, 00:00');
+    expect(within(short).getByRole('progressbar')).toHaveAccessibleName(
+      'Antigravity Gemini 5 hour quota remaining',
+    );
+  });
+
+  it('reads "not started", with no reset line, for a window with no usage and no reset', () => {
+    renderCard(antigravity());
+    expect(screen.getByTestId('window-antigravity-3p-5h')).toHaveTextContent(/^5 hournot started$/);
+  });
+
+  it('shows a group it does not know under its key', () => {
+    renderCard(antigravity({ windows: [window('example', '5h', 10, '2026-09-12T17:00:00.000Z')] }));
+    expect(screen.getByRole('group', { name: 'example' })).toContainElement(
+      screen.getByTestId('window-antigravity-example-5h'),
+    );
+  });
+
+  it('keeps an ended window in its group', () => {
+    renderCard(
+      antigravity({
+        endedWindows: [
+          {
+            bucketId: 'gemini',
+            windowKind: 'extra',
+            windowDurationMinutes: 60,
+            label: '1 hour',
+            endedAt: '2026-09-12T11:50:00.000Z',
+          },
+        ],
+      }),
+    );
+    expect(screen.getByRole('group', { name: 'Gemini' })).toContainElement(
+      screen.getByTestId('window-ended-antigravity-gemini-extra'),
+    );
+  });
+
+  it('still says a reset time is unknown on another provider without usage', () => {
+    renderCard(card({ windows: [{ ...window('codex', '5h', 0, null), windowKind: 'primary' }] }));
+    expect(screen.getByTestId('window-codex-primary')).toHaveTextContent('reset time unknown');
+    expect(screen.queryByRole('group', { name: 'codex' })).not.toBeInTheDocument();
+  });
+});
+
 describe('heading', () => {
   const LABELS = {
     codex: 'Codex',
     claude: 'Claude Code',
     deepseek: 'DeepSeek',
     openrouter: 'OpenRouter',
+    antigravity: 'Antigravity',
   } as const;
 
   it.each(Object.entries(LABELS) as [keyof typeof LABELS, string][])(
@@ -216,6 +310,7 @@ describe('heading', () => {
       claude: 'var(--logo-claude)',
       deepseek: 'var(--logo-deepseek)',
       openrouter: 'var(--logo-openrouter)',
+      antigravity: 'var(--logo-antigravity)',
     };
     for (const [provider, label] of Object.entries(LABELS) as [keyof typeof LABELS, string][]) {
       const { unmount } = renderCard(card({ provider, label }));

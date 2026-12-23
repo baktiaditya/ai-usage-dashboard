@@ -57,6 +57,12 @@ export interface InstalledConfig {
   readonly intervalMinutes: number;
   readonly codexHome: string;
   readonly codexDir: string | null;
+  /**
+   * Directory of the Antigravity CLI. Left out, never `null`, while unknown: a
+   * release from before this key refuses a state file that has it, and a
+   * recovery may hand the state back to such a release.
+   */
+  readonly agyDir?: string;
 }
 
 export interface BridgeRecord {
@@ -281,6 +287,7 @@ export function validateInstalledConfig(value: unknown, label = 'config'): Insta
       'intervalMinutes',
       'codexHome',
       'codexDir',
+      'agyDir',
     ],
     label,
   );
@@ -294,6 +301,9 @@ export function validateInstalledConfig(value: unknown, label = 'config'): Insta
     codexHome: asAbsolutePath(record['codexHome'], `${label}.codexHome`),
     codexDir:
       record['codexDir'] === null ? null : asAbsolutePath(record['codexDir'], `${label}.codexDir`),
+    ...(record['agyDir'] === undefined
+      ? {}
+      : { agyDir: asAbsolutePath(record['agyDir'], `${label}.agyDir`) }),
   };
 }
 

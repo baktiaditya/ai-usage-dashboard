@@ -10,7 +10,8 @@
 
   launchd.plist(5) reads an integer Umask as decimal, so 63 is 0077.
   There is deliberately no AbandonProcessGroup: with its default, launchd
-  reaps a stray `codex app-server` child when the job exits.
+  reaps a stray `codex app-server` child when the job exits. It does not reach
+  `agy`, which leads its own process group.
 -->
 <plist version="1.0">
 <dict>
@@ -25,10 +26,10 @@
 	<key>WorkingDirectory</key>
 	<string>__WORKDIR__</string>
 	<!--
-	  A user LaunchAgent inherits no shell PATH. The Codex adapter spawns
-	  `codex` by name, and an nvm-installed codex is itself a
-	  `#!/usr/bin/env node` script, so node must be named absolutely *and* a
-	  PATH covering both directories must be baked in.
+	  A user LaunchAgent inherits no shell PATH. The Codex and Antigravity
+	  adapters spawn `codex` and `agy` by name, and an nvm-installed codex is
+	  itself a `#!/usr/bin/env node` script, so node must be named absolutely
+	  *and* a PATH covering all three directories must be baked in.
 	-->
 	<key>EnvironmentVariables</key>
 	<dict>

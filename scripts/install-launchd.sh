@@ -205,10 +205,11 @@ if [ "$do_web" -eq 1 ] && [ "$do_install" -eq 1 ] && [ ! -f "$WORKDIR/.next/BUIL
   exit 1
 fi
 
-# Absolute interpreter paths are not sufficient on their own: the Codex adapter
-# spawns `codex` by name, and an nvm-installed codex is a `#!/usr/bin/env node`
-# script. Bake a PATH that reaches both, with Homebrew's prefix before the
-# Intel/`/usr/local` one so the same architecture's runtime wins.
+# Absolute interpreter paths are not sufficient on their own: the Codex and
+# Antigravity adapters spawn `codex` and `agy` by name, and an nvm-installed
+# codex is a `#!/usr/bin/env node` script. Bake a PATH that reaches all of them,
+# with Homebrew's prefix before the Intel/`/usr/local` one so the same
+# architecture's runtime wins.
 SERVICE_PATH="$(dirname "$NODE_BIN")"
 CODEX_BIN="$(command -v codex 2>/dev/null || true)"
 if [ -n "$CODEX_BIN" ]; then
@@ -219,6 +220,16 @@ if [ -n "$CODEX_BIN" ]; then
   esac
 else
   echo "warning: codex not found on PATH; the Codex card will read unavailable under the LaunchAgent until you install it and re-run this script" >&2
+fi
+AGY_BIN="$(command -v agy 2>/dev/null || true)"
+if [ -n "$AGY_BIN" ]; then
+  AGY_DIR="$(dirname "$AGY_BIN")"
+  case ":$SERVICE_PATH:" in
+    *":$AGY_DIR:"*) ;;
+    *) SERVICE_PATH="$SERVICE_PATH:$AGY_DIR" ;;
+  esac
+else
+  echo "warning: agy not found on PATH; the Antigravity card will read unavailable under the LaunchAgent until you install it and re-run this script" >&2
 fi
 SERVICE_PATH="$SERVICE_PATH:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 CODEX_HOME_DIR="${CODEX_HOME:-$HOME/.codex}"

@@ -5,7 +5,8 @@
  *
  * Deliberately produces one provider in each of the four states, two currencies
  * on DeepSeek, two windows on Codex, three on OpenCode Go (one of them inside
- * the `watch` threshold), and enough history for a 7-day chart plus a
+ * the `watch` threshold), two groups on Antigravity (one spent, one with a
+ * window that has not started), and enough history for a 7-day chart plus a
  * pre-period baseline — the combination the browser tests assert on.
  *
  * It starts by deleting every collector run in the database it opens, so it
@@ -172,6 +173,43 @@ function opencodeGoSnapshot(observedAt: string, used: [number, number, number]):
   };
 }
 
+/**
+ * Antigravity reports a 5-hour and a weekly window for each of two groups. A
+ * window without usage has not started, so it carries no reset time.
+ */
+function antigravitySnapshot(
+  observedAt: string,
+  used: { readonly gemini: [number, number]; readonly '3p': [number, number] },
+): QuotaSnapshot {
+  return {
+    kind: 'quota',
+    provider: 'antigravity',
+    observedAt,
+    collectedAt: observedAt,
+    sourceVersion: 'antigravity-cli/1.6.3',
+    schemaVersion: 1,
+    usageAllowed: null,
+    limitReachedCode: null,
+    sourceEventId: null,
+    windows: (['gemini', '3p'] as const).flatMap((bucketId) => [
+      {
+        bucketId,
+        windowKind: 'weekly',
+        usedPercent: used[bucketId][1],
+        windowDurationMinutes: 10080,
+        resetsAt: used[bucketId][1] === 0 ? null : inHours(70),
+      },
+      {
+        bucketId,
+        windowKind: '5h',
+        usedPercent: used[bucketId][0],
+        windowDurationMinutes: 300,
+        resetsAt: used[bucketId][0] === 0 ? null : inHours(2),
+      },
+    ]),
+  };
+}
+
 function write(db: Db, provider: Provider, snapshot: QuotaSnapshot | CreditSnapshot): void {
   recordAttempt(db, {
     runId: startRun(db, 'scheduled', snapshot.collectedAt),
@@ -205,6 +243,16 @@ async function main(): Promise<void> {
     write(db, 'codex', codexSnapshot(daysAgo(d), [20 + d * 4, 30 + d * 2]));
   }
   write(db, 'codex', codexSnapshot(minutesAgo(2), [37, 52]));
+
+  // --- Antigravity: healthy; Gemini is spent, so the card only watches -------
+  for (let d = 8; d >= 1; d -= 1) {
+    write(
+      db,
+      'antigravity',
+      antigravitySnapshot(daysAgo(d), { gemini: [70 - d * 5, 58 - d * 4], '3p': [d * 3, 30 - d] }),
+    );
+  }
+  write(db, 'antigravity', antigravitySnapshot(minutesAgo(2), { gemini: [92, 64], '3p': [0, 31] }));
 
   // --- OpenCode Go: healthy, with the weekly window inside `watch` ----------
   for (let d = 8; d >= 1; d -= 1) {

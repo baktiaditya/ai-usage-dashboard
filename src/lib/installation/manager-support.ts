@@ -187,12 +187,19 @@ export function captureCodex(env: Record<string, string | undefined>): {
   return { codexDir: codex === null ? null : dirname(codex), codexHome };
 }
 
+/** The directory of the caller's Antigravity CLI, or `null` when it has none. */
+export function captureAgyDir(env: Record<string, string | undefined>): string | null {
+  const agy = commandPath('agy', env);
+  return agy === null ? null : dirname(agy);
+}
+
 /** Refuse configuration values a systemd unit cannot carry safely. */
 export function validateInstalledConfig(config: InstalledConfig): void {
   assertSafePathValue('AUD_DATA_DIR', config.dataDir);
   assertSafePathValue('AUD_ENV_FILE', config.envFile);
   assertSafePathValue('CODEX_HOME', config.codexHome);
   if (config.codexDir !== null) assertSafePathValue('the Codex directory', config.codexDir);
+  if (config.agyDir !== undefined) assertSafePathValue('the agy directory', config.agyDir);
   if (config.host.includes(' ')) fail(`AUD_HOST cannot contain spaces: ${config.host}`);
 }
 
@@ -200,6 +207,9 @@ export function validateInstalledConfig(config: InstalledConfig): void {
 export function serviceEnv(config: InstalledConfig, runtime: RuntimeRecord): NodeJS.ProcessEnv {
   const pathEntries = [join(runtime.path, 'bin')];
   if (config.codexDir !== null) pathEntries.push(config.codexDir);
+  if (config.agyDir !== undefined && !pathEntries.includes(config.agyDir)) {
+    pathEntries.push(config.agyDir);
+  }
   pathEntries.push('/usr/local/bin', '/usr/bin', '/bin');
   return {
     NODE_ENV: 'production',

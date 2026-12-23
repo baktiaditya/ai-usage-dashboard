@@ -30,7 +30,7 @@ import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { afterAll, beforeAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { startDashboardServer, type DashboardServer } from '../helpers/dashboard-server';
 
@@ -155,7 +155,7 @@ for name in ai-usage-dashboard-collector.service ai-usage-dashboard-collector.ti
   if [[ "$name" == *collector.timer* ]]; then
     printf '[Unit]\\nDescription=fixture %s\\n[Timer]\\nUnit=ai-usage-dashboard-collector.service\\n' "$name" > "$dir/$name"
   else
-    printf '[Unit]\\nDescription=fixture %s\\n[Service]\\nWorkingDirectory=%s\\nEnvironment=AUD_PORT=%s\\n' "$name" "$PWD" "\${AUD_PORT:-}" > "$dir/$name"
+    printf '[Unit]\\nDescription=fixture %s\\n[Service]\\nWorkingDirectory=%s\\nEnvironment=AUD_PORT=%s\\nEnvironment=PATH=%s\\n' "$name" "$PWD" "\${AUD_PORT:-}" "$PATH" > "$dir/$name"
   fi
 done
 `;
@@ -218,6 +218,34 @@ interface Sandbox {
 }
 
 const cleanups: string[] = [];
+
+/**
+ * The runner's PATH without an Antigravity CLI it may have, so that whether an
+ * installer finds `agy` is each test's own choice.
+ */
+const PATH_WITHOUT_AGY = (process.env['PATH'] ?? '')
+  .split(delimiter)
+  .filter((dir) => dir !== '' && !existsSync(join(dir, 'agy')))
+  .join(delimiter);
+
+/** Put an `agy` in a directory of its own, and return the PATH that reaches it. */
+function withAgy(sandbox: Sandbox): { readonly agyDir: string; readonly env: { PATH: string } } {
+  const agyDir = join(sandbox.dir, 'agy-bin');
+  writeFile(join(agyDir, 'agy'), '#!/usr/bin/env bash\nexit 0\n', 0o755);
+  return { agyDir, env: { PATH: `${agyDir}:${sandbox.bin}:${PATH_WITHOUT_AGY}` } };
+}
+
+/** The config keys v0.5.0 wrote, which are also the only ones its reader accepts. */
+const CONFIG_KEYS_BEFORE_AGY = [
+  'codexDir',
+  'codexHome',
+  'dataDir',
+  'databasePath',
+  'envFile',
+  'host',
+  'intervalMinutes',
+  'port',
+];
 
 function git(args: readonly string[], cwd: string): string {
   return execFileSync('git', [...args], {
@@ -472,7 +500,7 @@ function makeSandbox(options: {
     XDG_CONFIG_HOME: join(home, '.config'),
     XDG_DATA_HOME: join(home, '.local', 'share'),
     XDG_RUNTIME_DIR: join(home, 'run'),
-    PATH: `${bin}:${process.env['PATH'] ?? ''}`,
+    PATH: `${bin}:${PATH_WITHOUT_AGY}`,
     AUD_TEST_SYSTEMD_STATE: systemd,
     AUD_TEST_FIXTURE_CONFIG: configPath,
     AUD_TEST_RUNTIME_NODE: join(root, 'runtime', `node-v${NODE_VERSION}`, 'bin', 'node'),
@@ -1099,6 +1127,119 @@ describe.skipIf(!MANAGED_INSTALLER_RUNS_HERE)('managed installation lifecycle', 
     expect(status.stdout).toContain('v0.1.0');
     expect(status.stdout).toContain('web       : active');
     expect(status.stdout).toContain('recovery  : none');
+    await server.close();
+  });
+
+  it('records the agy directory on a fresh install and puts it on the service PATH', async () => {
+    const sandbox = freshSandbox();
+    const server = await startDashboard(sandbox);
+    const { agyDir, env } = withAgy(sandbox);
+    const result = installV010(sandbox, env);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).not.toContain('agy not found');
+    expect(readState(sandbox)['config']).toMatchObject({ agyDir, codexDir: sandbox.bin });
+    for (const unit of [COLLECTOR, WEB]) {
+      expect(unitFile(sandbox, unit)).toMatch(new RegExp(`^Environment=PATH=.*:${agyDir}:`, 'm'));
+    }
+    await server.close();
+  });
+
+  it('warns and still installs without agy, leaving its key out of the state', async () => {
+    const sandbox = freshSandbox();
+    const server = await startDashboard(sandbox);
+    const result = installV010(sandbox);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toContain('warning: agy not found on PATH');
+    expect(Object.keys(readState(sandbox)['config'] as object).sort()).toEqual(
+      CONFIG_KEYS_BEFORE_AGY,
+    );
+    await server.close();
+  });
+
+  it('fills in a missing agy directory on a repair run, and only a missing one', async () => {
+    const sandbox = freshSandbox();
+    const server = await startDashboard(sandbox);
+    expect(installV010(sandbox).status).toBe(0);
+    const before = readState(sandbox);
+
+    const { agyDir, env } = withAgy(sandbox);
+    const repair = installV010(sandbox, env);
+    expect(repair.status, repair.stderr).toBe(0);
+    expect(readState(sandbox)).toEqual({
+      ...before,
+      config: { ...(before['config'] as object), agyDir },
+      updatedAt: expect.any(String),
+    });
+    expect(unitFile(sandbox, COLLECTOR)).toContain(`:${agyDir}:`);
+
+    // A later repair from a shell without agy keeps what is recorded.
+    const again = installV010(sandbox);
+    expect(again.status, again.stderr).toBe(0);
+    expect(readState(sandbox)['config']).toMatchObject({ agyDir });
+
+    // So does one from a shell that finds agy somewhere else.
+    const elsewhere = join(sandbox.dir, 'other-agy-bin');
+    writeFile(join(elsewhere, 'agy'), '#!/usr/bin/env bash\nexit 0\n', 0o755);
+    const moved = installV010(sandbox, {
+      PATH: `${elsewhere}:${sandbox.bin}:${PATH_WITHOUT_AGY}`,
+    });
+    expect(moved.status, moved.stderr).toBe(0);
+    expect(readState(sandbox)['config']).toMatchObject({ agyDir });
+    await server.close();
+  });
+
+  it('loads a state file written before the agy key existed', async () => {
+    const sandbox = freshSandbox();
+    const server = await startDashboard(sandbox);
+    const { env } = withAgy(sandbox);
+    expect(installV010(sandbox, env).status).toBe(0);
+    const { agyDir, ...oldConfig } = readState(sandbox)['config'] as Record<string, unknown>;
+    expect(agyDir).toBeDefined();
+    expect(Object.keys(oldConfig).sort()).toEqual(CONFIG_KEYS_BEFORE_AGY);
+    const old = JSON.stringify({ ...readState(sandbox), config: oldConfig }, null, 2);
+    writeFile(join(sandbox.root, 'state.json'), old, 0o600);
+
+    const status = manager(sandbox, ['status', '--install-dir', sandbox.root], env);
+    expect(status.status, status.stderr).toBe(0);
+    expect(status.stdout).toContain('v0.1.0');
+    expect(readFileSync(join(sandbox.root, 'state.json'), 'utf8')).toBe(old);
+    await server.close();
+  });
+
+  it('recovers to the previous release with a state that release can read', async () => {
+    const sandbox = freshSandbox();
+    const server = await startDashboard(sandbox);
+    expect(installV010(sandbox).status).toBe(0);
+    const before = readState(sandbox);
+    const nextSha = commitNextRelease(sandbox.repo, {
+      version: '0.1.1',
+      tag: 'v0.1.1',
+      manifestSha,
+    });
+    const backupPath = join(sandbox.dataDir, 'backups', 'installation-crash.db');
+    mkdirSync(join(sandbox.dataDir, 'backups'), { recursive: true });
+    copyFileSync(join(sandbox.dataDir, 'usage.db'), backupPath);
+    writeUpdateJournal(sandbox, {
+      phase: 'db-changing',
+      candidateSha: nextSha,
+      backupPath,
+      snapshot: unitSnapshot(sandbox),
+    });
+
+    // The new release's installer finds the interrupted update, with agy on PATH.
+    const result = manager(
+      sandbox,
+      ['install', '--install-dir', sandbox.root],
+      installEnv(sandbox, 'v0.1.1', nextSha, withAgy(sandbox).env),
+    );
+    expect(result.stdout).toContain('Recovered v0.1.0');
+    // It then stops: moving to another release is what `update` is for.
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('is a different release');
+
+    const recovered = readState(sandbox);
+    expect(recovered).toEqual({ ...before, updatedAt: expect.any(String) });
+    expect(Object.keys(recovered['config'] as object).sort()).toEqual(CONFIG_KEYS_BEFORE_AGY);
     await server.close();
   });
 

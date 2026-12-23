@@ -21,7 +21,7 @@ import type { QuotaHistoryPoint } from '../db/repository';
 import type { MoneyString } from '../money';
 import { compareMoney, subtractMoney } from '../money';
 import { startOfLocalDayNDaysAgoUtc } from '../time';
-import { labelWindow } from './labels';
+import { labelGroup, labelWindow } from './labels';
 
 export type HistoryRange = 'today' | '7d' | '30d';
 
@@ -148,6 +148,7 @@ function groupQuotaSeries(
 
   // Two Codex buckets can both be "5 hour"; their own bucket name tells them
   // apart. Claude's window labels are unique, so its bucket ids are never shown.
+  // Antigravity's groups are always named, by their label.
   const labelCounts = new Map<string, number>();
   for (const { label } of bySeries.values()) {
     labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
@@ -156,10 +157,20 @@ function groupQuotaSeries(
   return [...bySeries.values()].map(({ bucketId, windowKind, label, buckets }) => ({
     bucketId,
     windowKind,
-    label:
-      provider !== 'claude' && (labelCounts.get(label) ?? 0) > 1 ? `${label} · ${bucketId}` : label,
+    label: seriesLabel(provider, bucketId, label, (labelCounts.get(label) ?? 0) > 1),
     buckets: [...buckets.entries()].sort(([a], [b]) => a.localeCompare(b)),
   }));
+}
+
+function seriesLabel(
+  provider: Provider,
+  bucketId: string,
+  label: string,
+  ambiguous: boolean,
+): string {
+  const group = labelGroup(provider, bucketId);
+  if (group !== null) return `${label} · ${group}`;
+  return provider !== 'claude' && ambiguous ? `${label} · ${bucketId}` : label;
 }
 
 /**

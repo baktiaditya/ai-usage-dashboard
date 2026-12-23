@@ -184,11 +184,12 @@ describe('window labelling', () => {
 });
 
 describe('overview', () => {
-  it('always returns all five providers, even with an empty database', () => {
+  it('always returns all six providers, even with an empty database', () => {
     const overview = buildOverview(t.db, config, NOW);
     expect(overview.cards.map((c) => c.provider)).toEqual([
       'codex',
       'claude',
+      'antigravity',
       'opencode_go',
       'deepseek',
       'openrouter',

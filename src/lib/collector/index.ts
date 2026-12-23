@@ -16,11 +16,13 @@
  *     (`CollectionDeferred`): it observed nothing and another run owns the
  *     answer, so a row from it would only mask that run's result.
  */
+import { join } from 'node:path';
 import type { AppConfig } from '../config';
 import { CLAUDE_PROBE_SOURCE_VERSION } from '../domain';
 import type { CollectContext, CollectionResult, Provider, ProviderAdapter } from '../domain';
 import { CollectionDeferred, CollectionError, isRetryable, isUnavailable } from '../errors';
 import type { ErrorCode } from '../errors';
+import { createAntigravityAdapter } from '../adapters/antigravity';
 import { createClaudeAdapter } from '../adapters/claude-usage';
 import { createCodexAdapter } from '../adapters/codex';
 import { createDeepseekAdapter } from '../adapters/deepseek';
@@ -67,6 +69,7 @@ export function buildAdapters(
       // run; the probe spends quota only when no session is reporting.
       spoolFreshMs: maxAgeMs('claude', CLAUDE_PROBE_SOURCE_VERSION, config),
     }),
+    createAntigravityAdapter({ homeDir: join(config.dataDir, 'agy-home') }),
     createDeepseekAdapter({ apiKey: keys.deepseekApiKey }),
     createOpenrouterAdapter({ managementKey: keys.openrouterManagementKey }),
     createOpencodeGoAdapter({ apiKey: keys.opencodeGoApiKey }),
