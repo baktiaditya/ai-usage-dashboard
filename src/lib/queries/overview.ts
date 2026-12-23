@@ -18,7 +18,7 @@ import {
 } from '../db/repository';
 import { evaluateFreshness, maxAgeMs } from '../freshness';
 import { computeAdvisory } from '../advisory';
-import { ERROR_CODE_HINTS } from '../errors';
+import { errorHint } from '../errors';
 import type { ErrorCode } from '../errors';
 import { labelWindow } from './labels';
 
@@ -186,7 +186,7 @@ export function buildOverview(db: Db, config: AppConfig, now: Date = new Date())
       limitReachedCode: snapshot?.limitReachedCode ?? null,
       diagnostics: {
         errorCode,
-        hint: errorCode ? (ERROR_CODE_HINTS[errorCode] ?? null) : null,
+        hint: errorCode ? errorHint(provider, errorCode) : null,
         safeMessage: attempt?.safeMessage ?? null,
         retryCount: attempt?.retryCount ?? 0,
         lastAttemptAt: attempt?.finishedAt ?? null,

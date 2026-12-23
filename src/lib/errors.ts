@@ -6,6 +6,8 @@
  * through `redactText` first.
  */
 
+import type { Provider } from './domain';
+
 export const ERROR_CODES = [
   /** Credential or source is not configured at all. Not a failure. */
   'not_configured',
@@ -88,6 +90,19 @@ export const ERROR_CODE_HINTS: Record<ErrorCode, string> = {
   io_error: 'A local file could not be read or written.',
   unknown_error: 'An unclassified error occurred.',
 };
+
+/** Where the shared hint would send the user to the wrong place. */
+const PROVIDER_ERROR_HINTS: Partial<Record<Provider, Partial<Record<ErrorCode, string>>>> = {
+  antigravity: {
+    not_configured:
+      'Sign in with `agy login`. The sign-in must be in the system keyring; one that agy keeps in a file is not found.',
+  },
+};
+
+export function errorHint(provider: Provider, code: ErrorCode): string | null {
+  // A code read back from the database may come from another release.
+  return PROVIDER_ERROR_HINTS[provider]?.[code] ?? ERROR_CODE_HINTS[code] ?? null;
+}
 
 /**
  * Thrown when an adapter has nothing to report for this run *and* another run

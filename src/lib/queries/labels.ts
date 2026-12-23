@@ -1,9 +1,10 @@
 /**
- * Window labels, shared by the overview and the history queries.
+ * Window and group labels, shared by the overview and the history queries, the
+ * advisory, and the card.
  *
- * It lives apart from both so that neither query module imports the other.
+ * It lives apart from them so that neither query module imports the other.
  */
-import type { QuotaWindow } from '../domain';
+import type { Provider, QuotaWindow } from '../domain';
 
 const WINDOW_LABELS: Record<string, string> = {
   five_hour: '5 hour',
@@ -34,4 +35,21 @@ export function labelWindow(w: QuotaWindow): string {
     return `${minutes} min`;
   }
   return byKind ?? w.windowKind;
+}
+
+/** Antigravity's group keys, taken from its bucket ids. */
+const GROUP_LABELS: ReadonlyMap<string, string> = new Map([
+  ['gemini', 'Gemini'],
+  ['3p', 'Claude and GPT'],
+]);
+
+/**
+ * The quota group a bucket stands for, or `null` for a provider without groups.
+ * Only Antigravity has them: each group is a separate allowance with the same
+ * windows, so every place that names one of its windows names the group too. A
+ * group this version does not know shows its key.
+ */
+export function labelGroup(provider: Provider, bucketId: string): string | null {
+  if (provider !== 'antigravity') return null;
+  return GROUP_LABELS.get(bucketId) ?? bucketId;
 }

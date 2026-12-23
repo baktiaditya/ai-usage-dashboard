@@ -18,6 +18,7 @@ import { POST as refresh } from '@/app/api/providers/[provider]/refresh/route';
 import { runCollectorCli } from '@/lib/collector/cli';
 import { resetConfigCache } from '@/lib/config';
 import { closeSharedDb } from '@/lib/db/client';
+import type { QuotaHistoryResult } from '@/lib/queries/history';
 import type { Overview, ProviderCard } from '@/lib/queries/overview';
 import { db } from '@/lib/server/db';
 import { refreshLimiter } from '@/lib/server/security';
@@ -115,6 +116,26 @@ describe('Antigravity through the collector', () => {
     ]);
   });
 
+  it('names the group of every history series, an unknown one by its key', async () => {
+    agy.script({
+      usage: { stdout: fixtureText('antigravity', 'third-group') },
+      version: VERSION,
+    });
+    await refreshCard();
+    const res = await getHistory(
+      new NextRequest(`${ORIGIN}/api/history?provider=antigravity&range=today`),
+    );
+    const { series } = (await res.json()) as QuotaHistoryResult;
+    expect(series.map((s) => s.label)).toEqual([
+      '7 day · Gemini',
+      '5 hour · Gemini',
+      '7 day · Claude and GPT',
+      '5 hour · Claude and GPT',
+      '7 day · example',
+      '5 hour · example',
+    ]);
+  });
+
   it('is unavailable, not broken, without agy on PATH', async () => {
     vi.stubEnv('PATH', dir);
     const { card } = await refreshCard();
@@ -141,6 +162,13 @@ describe('Antigravity through the collector', () => {
     const { card } = await refreshCard();
     expect(card.status).toBe(status);
     expect(card.diagnostics.errorCode).toBe(code);
+    // Only a missing sign-in is something `agy login` can fix.
+    if (code === 'not_configured') {
+      expect(card.diagnostics.hint).toMatch(/agy login.*system keyring/);
+      expect(card.diagnostics.hint).not.toContain('Settings');
+    } else {
+      expect(card.diagnostics.hint).not.toContain('agy login');
+    }
     expect(snapshots()).toBe(0);
   });
 
