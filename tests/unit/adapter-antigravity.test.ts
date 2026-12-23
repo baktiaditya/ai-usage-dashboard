@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +12,17 @@ import type { CollectionError } from '@/lib/errors';
 import { FAKE_AGY_EMAIL, createFakeAgy, isAlive } from '../helpers/fake-agy';
 import type { FakeAgy } from '../helpers/fake-agy';
 import { fixtureJson, fixtureText } from '../helpers/fixtures';
+
+/** Set by a test to answer `spawn` itself; every other call starts a real process. */
+const spawnStub = vi.hoisted(() => ({ next: null as (() => unknown) | null }));
+vi.mock('node:child_process', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:child_process')>();
+  return {
+    ...actual,
+    spawn: (...args: Parameters<typeof actual.spawn>) =>
+      spawnStub.next ? spawnStub.next() : actual.spawn(...args),
+  };
+});
 
 const OBSERVED = '2099-01-03T12:00:00.000Z';
 const normalize = (raw: unknown) =>
@@ -102,6 +114,14 @@ describe('normalizeAntigravityUsage', () => {
     ]);
   });
 
+  it.each(['2099-01-08T03:00:00Z', '2099-01-08T03:00:00.000Z', '2099-01-08T10:00:00+07:00'])(
+    'reads the reset time %s by its offset',
+    (resetTime) => {
+      const raw = altered((p) => (p.command.data.groups[0]!.buckets[0]!.reset_time = resetTime));
+      expect(normalize(raw).windows[0]?.resetsAt).toBe('2099-01-08T03:00:00.000Z');
+    },
+  );
+
   it('accepts a third well-formed group', () => {
     const windows = normalize(fixtureJson('antigravity', 'third-group')).windows;
     expect(windows).toHaveLength(6);
@@ -160,6 +180,10 @@ describe('normalizeAntigravityUsage', () => {
       'a used window with an invalid reset time',
       altered((p) => (p.command.data.groups[0]!.buckets[0]!.reset_time = 'next Monday')),
     ],
+    [
+      'a used window with a reset time that has no offset',
+      altered((p) => (p.command.data.groups[0]!.buckets[0]!.reset_time = '2099-01-08T03:00:00')),
+    ],
   ])('refuses %s as schema_mismatch', (_label, raw) => {
     expect(codeOf(raw)).toBe('schema_mismatch');
   });
@@ -184,6 +208,8 @@ describe('the agy process', () => {
     homeDir = join(dir, 'agy-home');
   });
   afterEach(() => {
+    spawnStub.next = null;
+    vi.restoreAllMocks();
     agy.cleanup();
     rmSync(dir, { recursive: true, force: true });
   });
@@ -294,6 +320,22 @@ describe('the agy process', () => {
     expect(await failureOf({ env: { PATH: dir } })).toBe('process_failed');
   });
 
+  it('reports a CLI that gets no file descriptors as process_failed', async () => {
+    // What Node does on EMFILE: no streams, no pid, and `error` on the next tick.
+    const child = new EventEmitter();
+    let listeners = 0;
+    spawnStub.next = () => {
+      process.nextTick(() => {
+        listeners = child.listenerCount('error');
+        if (listeners > 0) child.emit('error', Object.assign(new Error('x'), { code: 'EMFILE' }));
+      });
+      return child;
+    };
+    expect(await failureOf()).toBe('process_failed');
+    // Without a listener, `error` is an uncaught exception that ends the process.
+    expect(listeners).toBe(1);
+  });
+
   it.each([
     ['signed out', SIGNED_OUT, 'not_configured'],
     ['signed in', { stdout: FAKE_AGY_EMAIL, exit: 0 }, 'upstream_error'],
@@ -323,7 +365,9 @@ describe('the agy process', () => {
     expect(await failureOf({ maxOutputBytes: 4000 })).toBe('process_failed');
     agy.script({ usage: { exit: 1 }, login: { ...SIGNED_OUT, flood: 5000 } });
     expect(await failureOf({ maxOutputBytes: 4000 })).toBe('process_failed');
-    await expectAllGone(4);
+    agy.script({ usage: { exit: 1 }, login: { exit: 1, stderr: 'x'.repeat(5000) } });
+    expect(await failureOf({ maxOutputBytes: 4000 })).toBe('process_failed');
+    await expectAllGone(6);
   });
 
   it.each([
@@ -380,6 +424,22 @@ describe('the agy process', () => {
 
     expect(await result).toBe('timeout');
     await expectAllGone(2);
+  });
+
+  it('signals the group once when the budget ends after the CLI is gone', async () => {
+    // A helper outside the group keeps the pipes, so `close` waits for the budget.
+    agy.script({ usage: { ...VALID, spawnChild: true, detachChild: true } });
+    const kill = vi.spyOn(process, 'kill');
+    try {
+      expect(await failureOf({ timeoutMs: 1500 })).toBe('timeout');
+      const [call] = agy.calls();
+      expect(isAlive(call!.childPid!)).toBe(true);
+      expect(kill.mock.calls.filter(([pid]) => pid === -call!.pid)).toEqual([
+        [-call!.pid, 'SIGKILL'],
+      ]);
+    } finally {
+      for (const { childPid } of agy.calls()) if (childPid) process.kill(childPid, 'SIGKILL');
+    }
   });
 
   it('starts nothing when the run was already aborted', async () => {

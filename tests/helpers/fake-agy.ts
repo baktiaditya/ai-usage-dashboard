@@ -16,6 +16,8 @@ export interface FakeAgyStep {
   readonly flood?: number;
   /** Start a child that shares the process group and the output pipes. */
   readonly spawnChild?: boolean;
+  /** Put that child in a process group of its own; the test has to end it. */
+  readonly detachChild?: boolean;
   readonly ignoreSigterm?: boolean;
 }
 
@@ -51,7 +53,10 @@ const name = args.includes('usage') ? 'usage' : args.includes('login') ? 'login'
 const step = JSON.parse(readFileSync(join(__dirname, 'steps.json'), 'utf8'))[name] ?? {};
 if (step.ignoreSigterm) process.on('SIGTERM', () => {});
 const child = step.spawnChild
-  ? spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'inherit' })
+  ? spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], {
+      stdio: 'inherit',
+      detached: step.detachChild === true,
+    })
   : null;
 if (child) child.unref();
 // macOS adds this one to every process by itself.

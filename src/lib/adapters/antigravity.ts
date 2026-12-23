@@ -81,8 +81,11 @@ function mismatch(what: string): CollectionError {
   return new CollectionError('schema_mismatch', `agy usage: ${what}`);
 }
 
+/** With its offset: without one, `Date.parse` would assume this machine's zone. */
+const RESET_TIME = /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/;
+
 function parseResetTime(value: unknown): string | null {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T/.test(value)) return null;
+  if (typeof value !== 'string' || !RESET_TIME.test(value)) return null;
   const ms = Date.parse(value);
   return Number.isNaN(ms) ? null : new Date(ms).toISOString();
 }
@@ -251,6 +254,9 @@ function runAgy(args: readonly string[], context: CallContext): Promise<AgyExit>
         cwd: homeDir,
         env: childEnv(homeDir, context.env) as NodeJS.ProcessEnv,
         stdio: ['ignore', 'pipe', 'pipe'],
+        // Its own group, so one signal reaches its children too. The cost: Ctrl-C on
+        // a manual collect, or launchd stopping the job, does not reach it, and it
+        // then runs to its own end. systemd stops the whole cgroup.
         detached: true,
       });
     } catch {
@@ -261,13 +267,26 @@ function runAgy(args: readonly string[], context: CallContext): Promise<AgyExit>
     let failure: CollectionError | null = null;
     const stop = (reason: CollectionError) => {
       failure ??= reason;
-      killGroup(child.pid);
+      // Once the CLI is reaped, `exit` has killed its group and the id may be reused.
+      if (child.exitCode === null && child.signalCode === null) killGroup(child.pid);
       // A process that left the group could still hold the pipes open.
       child.stdout.destroy();
       child.stderr.destroy();
     };
     const onAbort = () => stop(timedOut());
     signal.addEventListener('abort', onAbort, { once: true });
+
+    child.on('error', (err: NodeJS.ErrnoException) => {
+      signal.removeEventListener('abort', onAbort);
+      reject(
+        err.code === 'ENOENT'
+          ? new CollectionError('cli_not_found', 'agy was not found on PATH')
+          : new CollectionError('process_failed', 'agy could not be started'),
+      );
+    });
+    // Out of file descriptors, Node returns a child without streams and reports
+    // the failure through `error` alone.
+    if ((child.stdout as Readable | undefined) === undefined) return;
 
     let size = 0;
     const collect = (stream: Readable): Buffer[] => {
@@ -285,14 +304,6 @@ function runAgy(args: readonly string[], context: CallContext): Promise<AgyExit>
     const stdout = collect(child.stdout);
     const stderr = collect(child.stderr);
 
-    child.on('error', (err: NodeJS.ErrnoException) => {
-      signal.removeEventListener('abort', onAbort);
-      reject(
-        err.code === 'ENOENT'
-          ? new CollectionError('cli_not_found', 'agy was not found on PATH')
-          : new CollectionError('process_failed', 'agy could not be started'),
-      );
-    });
     // Children that outlive the CLI would keep the pipes, and `close`, waiting.
     child.on('exit', () => killGroup(child.pid));
     child.on('close', (code) => {
