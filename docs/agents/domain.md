@@ -56,5 +56,5 @@ If your output contradicts an existing ADR, surface it explicitly rather than si
 
 > _Contradicts ADR-0007 (event-sourced orders) — but worth reopening because…_
 
-This repo has no `CONTEXT.md` or `docs/adr/` yet. Product decisions are recorded in `docs/log.md` and the canonical
+This repo has a `CONTEXT.md` glossary and no `docs/adr/` yet. Product decisions are recorded in `docs/log.md` and the canonical
 documents of the `docs/` bundle, which `AGENTS.md` tells every task to read first.

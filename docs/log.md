@@ -1,5 +1,28 @@
 # Bundle Update Log
 
+## 2026-12-23
+
+- **Decision**: add Antigravity as a sixth provider ([#64](https://github.com/baktiaditya/ai-usage-dashboard/issues/64)). The user settled the scope: one card named
+  Antigravity with both quota groups; `agy usage --json` as the source, collected automatically when
+  the CLI is installed and signed in; an unused window shown as `not started`; new groups accepted;
+  AI credits out of scope; Linux supported, and macOS included but marked untested.
+  [Plan §3.1 and §3.2](plan/ai-usage-dashboard-implementation-plan.md) carry the contract, and the
+  [brief](backlog/ready-for-agent/add-antigravity-quota.md) specifies the work in two pull requests.
+  - **Advisory:** the two groups have separate limits, so one exhausted group must not advise leaving
+    a provider whose other group is free. `switch_suggested` needs every group at its switch
+    threshold; one group alone gives `watch`.
+  - **Rejected:** the status-line payload, whose schema is documented, because it reports only while
+    a session runs and the user's own status-line script would have to be composed with it.
+- **Decision**: remove the OpenCode Go **Today** chart and its code, superseding the 2026-09-30 Design
+  entry. The user wants Antigravity to the left of OpenCode Go at normal card width. The readings stay
+  in the database and in the History panel.
+- **Discovery**: `agy usage --json` is verified live on Linux
+  ([M0 discovery](discovery/m0-discovery.md)). A plain call starts every MCP server configured in
+  Antigravity, and a separate `HOME` avoids that while the keyring sign-in still works. The probes ran
+  before auto-update was switched off, and the installed CLI moved from 1.6.2 to 1.6.3 during them.
+- **Creation**: [CONTEXT.md](../CONTEXT.md) holds the project's glossary, starting with the quota terms
+  this work settled. [Domain docs](agents/domain.md) names it.
+
 ## 2026-11-18
 
 - **Update**: `v0.5.0` is released and deployed. The annotated tag sits on the #62 merge commit

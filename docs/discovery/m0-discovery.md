@@ -313,6 +313,43 @@ development server and again in production after the deploy, both with `success`
 delivered from the now archived
 [implementation brief](../backlog/archive/add-opencode-go-quota.md).
 
+### Antigravity — source PASSED (live, 2026-12-23), adapter not built
+
+Probed on this Linux machine with the signed-in CLI, versions 1.6.2 and 1.6.3. No percentage, reset
+time, or account value is recorded here. The CLI's documentation covers the `--json` flag but gives
+no schema (<https://antigravity.google/docs/cli/commands/usage/>), so this shape is observed rather
+than contractual:
+
+```
+agy usage --json
+{ status, command: { data: { groups: [
+    { name, buckets: [ { id, window, remaining_fraction, reset_time? } ] } ] } } }
+    window              "5h" | "weekly"
+    remaining_fraction  fraction *remaining*, 0..1
+```
+
+| Probe                                                    | Result                                                      |
+| -------------------------------------------------------- | ----------------------------------------------------------- |
+| plain call                                               | success; also starts every configured MCP server            |
+| separate empty `HOME`, auto-update off                   | success in about 3 s, one process                           |
+| the same, in a unit with most of the collector hardening | success                                                     |
+| the same, two calls at once                              | both succeed                                                |
+| the same, with `--log-file /dev/null`                    | success; no log file, and no account email under the `HOME` |
+| no keyring reachable                                     | `usage` exits 1; `agy login --status` exits 1               |
+| proxy unreachable                                        | `usage` exits 1 after about 7 s                             |
+
+Facts that drove the contract in [plan §3.1](../plan/ai-usage-dashboard-implementation-plan.md):
+
+1. **The sign-in is in the OS keyring** (<https://antigravity.google/docs/cli/authentication>), so a
+   separate `HOME` still finds it. A machine without a reachable keyring reads as signed out.
+2. **An unused window has no real reset time.** An untouched 5-hour window reported a reset exactly
+   five hours after each call, and an untouched group reported none.
+3. **The CLI writes the account email to its log file** unless the log is redirected.
+4. **The CLI updates itself in the background** unless `AGY_CLI_DISABLE_AUTO_UPDATE=true` is set
+   (<https://antigravity.google/docs/cli/troubleshooting>).
+
+Not proven: macOS, where a separate `HOME` may hide the login Keychain, and an exhausted window.
+
 ## Decisions fixed at M0
 
 These were left open by the plan and are now settled, with defaults in
