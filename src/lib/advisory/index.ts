@@ -17,7 +17,7 @@ import type { StoredSnapshot } from '../db/repository';
 import { compareMoney, formatMoney, toMoney } from '../money';
 import { labelGroup, labelWindow } from '../queries/labels';
 
-/** Ranked so the worst finding decides the overall state. */
+/** Ranked so the worst finding decides the state; across Antigravity's groups, see `acrossGroups`. */
 const SEVERITY: Record<Advisory['state'], number> = {
   ok: 0,
   watch: 1,

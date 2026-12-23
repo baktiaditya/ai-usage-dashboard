@@ -4,7 +4,8 @@
  */
 
 /**
- * Categorical series slots, assigned in fixed order and never cycled.
+ * Categorical series slots, assigned in fixed order. A fifth series reuses the
+ * first color; its legend entry and value label still name it.
  *
  * These resolve to CSS custom properties so the light and dark steps — each
  * validated against its own chart surface — swap in one place rather than being

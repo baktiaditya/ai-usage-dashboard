@@ -106,7 +106,9 @@ provider lists are hard-coded.
 2. **Adapter.** Add `src/lib/adapters/<provider>.ts` implementing `ProviderAdapter`, with sanitized
    fixtures under `tests/fixtures/<provider>/` and an adapter unit test. Wire it into
    `buildAdapters` in `src/lib/collector/index.ts`, and into the credential map in
-   `src/lib/db/credentials.ts` when it has a saved key.
+   `src/lib/db/credentials.ts` when it has a saved key. When it runs a CLI, also add that CLI's
+   directory to the baked `PATH` in `scripts/install-systemd.sh`, `scripts/install-launchd.sh`, and
+   `src/lib/installation/`; otherwise an installed service reads `cli_not_found`.
 3. **Migration.** SQLite cannot alter a `CHECK` constraint, so widening the `provider` CHECK means
    rebuilding every table that carries it. Follow `drizzle/0005_antigravity_provider.sql`, or
    `0004_opencode_go_provider.sql` when `provider_credentials` widens too: create a

@@ -171,7 +171,7 @@ on every pass. That command starts no conversation and spends no tokens.
 The card lists the windows of each quota group, "Gemini" and "Claude and GPT", under its own
 heading. Each group has a 5-hour and a 7-day window with the percentage **used** and its reset time. A
 window with nothing used reads `not started`, because the CLI reports no real reset time for it. A
-group the CLI adds later appears under its own key, provided the key holds only letters, digits, `_`,
+group the CLI adds later appears under its own key, provided the key is 1 to 64 letters, digits, `_`,
 `.`, or `-`; any other key is a `schema_mismatch`. AI credits are not reported by this source.
 
 The groups have separate limits, so the advisory judges each one alone. One group at its limit gives
@@ -199,10 +199,11 @@ An installed service keeps the `PATH` from install time, so re-run the installer
 CLI: `scripts/install-systemd.sh --install --enable --with-web` for a manual installation, or the steps
 in [§12](#adding-antigravity-to-an-existing-installation) for a managed one.
 
-The adapter is live-verified on Linux against **1.6.3**. The JSON has no documented schema, so a CLI
-release that changes it shows up as `schema_mismatch` rather than as a wrong number. On **macOS** the
-card is untested: the separate `HOME` may hide the login Keychain, and a signed-in CLI would then read
-`not_configured`.
+Minimum supported version: **`agy` 1.6.3**, the version the adapter is live-verified against on
+Linux ([M0 Discovery](../discovery/m0-discovery.md)). Older releases are untested. The JSON has no
+documented schema, so a CLI release that changes it shows up as `schema_mismatch` rather than as a
+wrong number. On **macOS** the card is untested: the separate `HOME` may hide the login Keychain,
+and a signed-in CLI would then read `not_configured`.
 
 ---
 
@@ -804,7 +805,7 @@ Every value has a safe default; all are optional.
 
 | Variable                           | Default                                      | Notes                                                                                                        |
 | ---------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `AUD_DATA_DIR`                     | `~/.local/share/ai-usage-dashboard`          | database + spool; absolute or `~/…`                                                                          |
+| `AUD_DATA_DIR`                     | `~/.local/share/ai-usage-dashboard`          | database, spool, and `agy-home/`; absolute or `~/…`                                                          |
 | `AUD_TIMEZONE`                     | system timezone, `UTC` fallback              | the zone Node resolves; only affects calendar-day boundaries in history                                      |
 | `AUD_HOST`                         | `127.0.0.1`                                  | loopback only; anything else is rejected                                                                     |
 | `AUD_PORT`                         | `3838`                                       | `pnpm run start` and the web unit bind to it                                                                 |
@@ -896,11 +897,12 @@ pnpm run test:e2e        # browser smoke, desktop and mobile
 pnpm run test:live       # opt-in; skips any gate whose key is not saved
 ```
 
-`pnpm run test:live` talks to the real CLI and real endpoints, with the keys saved
-in the database `AUD_DATA_DIR` names. It asserts shape and reachability only,
-prints no observed value or key, and never writes a fixture. With a Claude token
-saved, it sends one quota probe (§3) through the same five-minute claim as the
-collector, writing only that claim, and skips inside the interval.
+`pnpm run test:live` talks to the real Codex and Antigravity CLIs and real
+endpoints, with the keys saved in the database `AUD_DATA_DIR` names. It asserts
+shape and reachability only, prints no observed value or key, and never writes a
+fixture. With a Claude token saved, it sends one quota probe (§3) through the same
+five-minute claim as the collector, writing only that claim, and skips inside the
+interval.
 
 Confirm the listener:
 

@@ -14,9 +14,10 @@ Type=oneshot
 WorkingDirectory=__WORKDIR__
 ExecStart=__NODE__ __TSX__ __WORKDIR__/scripts/collect.ts
 
-# A user service has no PATH from the login shell. The Codex adapter spawns
-# `codex` by name, and an nvm-installed codex is itself a `#!/usr/bin/env node`
-# script, so naming node absolutely in ExecStart is not enough on its own.
+# A user service has no PATH from the login shell. The Codex and Antigravity
+# adapters spawn `codex` and `agy` by name, and an nvm-installed codex is itself
+# a `#!/usr/bin/env node` script, so naming node absolutely in ExecStart is not
+# enough on its own.
 Environment=PATH=__PATH__
 Environment=CODEX_HOME=__CODEXHOME__
 

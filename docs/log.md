@@ -11,6 +11,10 @@
   - **Stricter than the brief:** a group key must be 1 to 64 letters, digits, `_`, `.`, or `-`.
     Anything else is `schema_mismatch`, so a key always works in `AUD_THRESHOLDS` and free text from
     the CLI, such as an address, can never be stored as one.
+  - **After review:** a reset time without an offset is `schema_mismatch`, an `agy` that gets no file
+    descriptors is `process_failed`, and Setup names `agy` 1.6.3 as the minimum supported version. Known
+    limit: `agy` leads its own process group, so Ctrl-C on a manual collection, or launchd stopping the
+    job, does not reach it.
   - **Existing installs:** migration `0005` rebuilds the attempt and snapshot tables, so back up
     first. The units keep the `PATH` from their last install, so the card reads `cli_not_found` until
     the installer has run again with `agy` on `PATH`. A managed installation does that with a repair

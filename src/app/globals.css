@@ -36,7 +36,8 @@
   --logo-antigravity: #3186ff;
 
   /*
-   * Categorical chart series, assigned in fixed order and never cycled.
+   * Categorical chart series, assigned in fixed order. A fifth series reuses
+   * the first color; its legend entry and value label still name it.
    * Validated for the light chart surface (#ffffff): lightness band, chroma
    * floor, adjacent-pair CVD separation and normal-vision separation all pass.
    * Slots 3 and 4 sit below 3:1 contrast on white, so the chart carries the

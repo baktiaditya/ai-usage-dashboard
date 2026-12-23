@@ -100,7 +100,8 @@ export const PROVIDER_KIND: Record<Provider, SnapshotKind> = {
  *
  * `bucketId` is the provider's own identifier (`codex`, `five_hour`) and is
  * what the UI labels from — never the position in an array. `usedPercent` is
- * stored exactly as the source reported it; `remainingPercent` is derived at
+ * stored unrounded, as the source reported it; Antigravity reports the remaining
+ * fraction, so its adapter inverts that. `remainingPercent` is derived at
  * presentation time so source fidelity survives for diagnostics.
  */
 export interface QuotaWindow {

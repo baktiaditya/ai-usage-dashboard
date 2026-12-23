@@ -29,7 +29,7 @@
 	<string>__WORKDIR__</string>
 	<!--
 	  Same PATH and CODEX_HOME as the collector: manual refresh runs the
-	  collector in-process, and the Codex adapter spawns `codex` by name.
+	  collector in-process, and its adapters spawn `codex` and `agy` by name.
 	  The build is never run here; run `pnpm run build` before (re)installing.
 	-->
 	<key>EnvironmentVariables</key>
