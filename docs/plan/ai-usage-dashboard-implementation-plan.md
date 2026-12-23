@@ -131,6 +131,24 @@ Added 2026-09-30 (see the [log](../log.md)), delivered from the now archived bri
   (§5). It is saved in Settings (§3.5). OpenCode's own `auth.json` and local database are never
   read.
 
+#### Antigravity
+
+Accepted 2026-12-23 (see the [log](../log.md#2026-12-23)), not implemented yet. The work is specified
+in the [brief](../backlog/ready-for-agent/add-antigravity-quota.md).
+
+- Run `agy usage --json`, the CLI's own quota command. It starts no conversation and spends no
+  tokens. Its output has no documented schema or stability promise, so any drift is an error and
+  never a number.
+- Run it with a separate `HOME` inside the dashboard's data directory, so it does not start the MCP
+  servers the user configured in Antigravity, and with the CLI's auto-update and log file off for
+  that call. The CLI finds its own sign-in; the dashboard never reads Antigravity's keyring entry,
+  token files, or databases.
+- Store every quota group the source reports, each with its 5-hour and weekly window. The groups have
+  separate limits. A window with nothing used has no meaningful reset time, so none is stored.
+- Collection needs no key and no setting. Without `agy` on `PATH`, or without a sign-in, the card is
+  `unavailable`. A sign-in that cannot be verified because the network is down is an `error`.
+- AI credits are not reported by this source and stay out of scope.
+
 ### 3.2 Dashboard
 
 - Four provider cards with `healthy`, `stale`, `unavailable`, or `error` status.
@@ -139,6 +157,12 @@ Added 2026-09-30 (see the [log](../log.md)), delivered from the now archived bri
 - `source observed at`, `last successful collection`, and data age per provider.
 - Deterministic `ok`, `watch`, `switch_suggested`, or `unknown` advisories from local per-provider/window/currency thresholds. Every advisory must include a reason; stale/error data must never produce switch recommendations based on old numbers.
 - Overridable initial defaults: quota remaining `<=20%` becomes `watch` and `<=10%` becomes `switch_suggested`; balance thresholds are configured per provider and currency so USD/CNY never mix.
+- Antigravity advisories judge each quota group separately, because the groups have separate limits:
+  `switch_suggested` needs every group at its switch threshold, and one group alone gives `watch`.
+  Accepted 2026-12-23, not implemented yet.
+- With Antigravity the grid will hold six cards in three rows: Codex and Claude Code, Antigravity and
+  OpenCode Go, DeepSeek and OpenRouter. Accepted 2026-12-23, not implemented yet. The OpenCode Go
+  **Today** chart is already removed to make that fit; its history stays in the History panel.
 - History charts by metric type:
   - quota: latest/min/max utilization per window; never summed as daily usage;
   - OpenRouter: `total_usage` deltas for today/7/30 days only when a pre-period baseline exists;
