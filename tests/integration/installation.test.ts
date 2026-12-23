@@ -1176,6 +1176,15 @@ describe.skipIf(!MANAGED_INSTALLER_RUNS_HERE)('managed installation lifecycle', 
     const again = installV010(sandbox);
     expect(again.status, again.stderr).toBe(0);
     expect(readState(sandbox)['config']).toMatchObject({ agyDir });
+
+    // So does one from a shell that finds agy somewhere else.
+    const elsewhere = join(sandbox.dir, 'other-agy-bin');
+    writeFile(join(elsewhere, 'agy'), '#!/usr/bin/env bash\nexit 0\n', 0o755);
+    const moved = installV010(sandbox, {
+      PATH: `${elsewhere}:${sandbox.bin}:${PATH_WITHOUT_AGY}`,
+    });
+    expect(moved.status, moved.stderr).toBe(0);
+    expect(readState(sandbox)['config']).toMatchObject({ agyDir });
     await server.close();
   });
 
