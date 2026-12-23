@@ -17,6 +17,7 @@ install, so until then the card reads `cli_not_found`.
 
 - Checkout on Linux: `scripts/install-systemd.sh --install --enable --with-web`.
 - Checkout on macOS: `scripts/install-launchd.sh --install --enable --with-web`.
+- On either, leave out `--with-web` if you installed only the collector.
 - Managed installation: run `ai-usage-dashboard update` first. Then stop the dashboard and its timer,
   and run the one-line installer once more with the version that is now installed. The exact commands
   are in Setup §12, "Adding Antigravity to an existing installation".

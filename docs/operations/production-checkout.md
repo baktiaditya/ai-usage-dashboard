@@ -52,17 +52,18 @@ before source, dependencies or `.next` change, so the collector never runs again
 a half-installed tree and the web unit never serves a build being replaced. On this
 machine a deploy took about half a minute, `pnpm run verify` included.
 
-Do two things before step 1, in the shell that will run the blocks:
+Do two things before step 1. Open the shell that will run the blocks, and enter the production
+checkout with `cd ~/Workspace/ai-usage-dashboard-prod`. It is still on the previous commit.
 
 - **Check the CLIs.** `command -v codex agy` must print two paths. Step 3 runs the installer, which
   bakes the `PATH` of the units from this shell. Without one of the CLIs it only warns, the deploy
   succeeds, and that provider's card reads `cli_not_found` until the installer runs again.
-- **Back up the database.** The blocks do not take a backup. In the production checkout, still on the
-  previous commit, run `pnpm run db:backup`. The units may keep running. The command prints the file
-  and its `schemaVersion`; record the file with the two SHAs. It reads the data directory from
-  `AUD_DATA_DIR` in this shell, then `collector.env`, then the default, as the installer does. The
-  file holds the saved keys in plaintext ([Setup](setup.md#backup-and-restore) §1).
-  [Rollback across a migration](#rollback-across-a-migration) says when you need it.
+- **Back up the database.** The blocks do not take a backup. Run `pnpm run db:backup`; the units may
+  keep running. It prints the backup file and its `schemaVersion`: record both. The command reads the
+  data directory from `AUD_DATA_DIR` in this shell, then `collector.env`, then the default, as the
+  installer does. The file holds the saved keys in plaintext
+  ([Setup](setup.md#backup-and-restore) §1). [Rollback across a migration](#rollback-across-a-migration)
+  says when you need it.
 
 Run the blocks in one shell, in order. Each block after the preflight starts only
 when `CANDIDATE` is set and stops at its first failing command, and a unit that does
@@ -200,9 +201,17 @@ echo "data directory: $DATA_DIR"
 ```
 
 Both `WorkingDirectory` lines name the production checkout. The web unit and timer
-are `active`; the collector service is normally `inactive` between runs. Then press
-**Refresh** on a card, and after the next timer run check, in the same shell, that
-both collections persisted:
+are `active`; the collector service is normally `inactive` between runs.
+
+**Schema check.** After a deploy that brings a migration, check the schema next, in the same shell,
+because the verify block sets `DATA_DIR`:
+`sqlite3 -readonly "$DATA_DIR/usage.db" "select max(version) from schema_migrations"` must print the
+new version, `5` for `v0.6.0`. A failed migration does not stop the deploy: the page answers `200`
+with the database error on it, so step 3 still prints `deployed`, and every collection then fails. If
+the command prints the old version, roll back.
+
+Then press **Refresh** on a card, and after the next timer run check, in the same
+shell, that both collections persisted:
 
 ```bash
 sqlite3 -readonly "$DATA_DIR/usage.db" \
@@ -223,6 +232,13 @@ partial candidate. Do not start units by hand; roll back to `$PREVIOUS` from the
 same shell.
 
 ## Rollback
+
+Before you roll back from `v0.6.0` to `v0.5.0`, remove every `antigravity` key from `AUD_THRESHOLDS`,
+in the shell that will run the block and in `collector.env`. `v0.5.0` refuses the key as a
+configuration error, so its installer fails and the block stops with both units down.
+
+The block does not touch the database. When the newer commit brought a migration, read
+[Rollback across a migration](#rollback-across-a-migration) after it.
 
 ```bash
 cd ~/Workspace/ai-usage-dashboard-prod
@@ -326,13 +342,12 @@ procedure from `origin/main`.
 The rollback block restores code, not data. The database keeps every migration that the newer commit
 applied, and there is no down migration. The new build migrates when it first opens the database. In
 step 3 of the deploy that is the first request to the new web unit, normally the one `curl` makes. A
-deploy that failed before that left the schema as it was. Pending migrations apply in one transaction, so one that fails also
-leaves the old schema.
+deploy that failed before that left the schema as it was. Pending migrations apply in one
+transaction, so one that fails also leaves the old schema.
 
-Compare the versions with
-`sqlite3 -readonly "$DATA_DIR/usage.db" "select max(version) from schema_migrations"` (the verify
-block sets `DATA_DIR`) and the `schemaVersion` that the backup printed. When they are equal, the
-rollback needs nothing more.
+After the rollback, run the verify block and then, in the same shell, the schema check that follows it
+in [Deploy](#deploy). Compare its number with the `schemaVersion` that the backup printed before the
+deploy. When they are equal, the rollback needs nothing more.
 
 **From schema 5 to `v0.5.0`, which knows schema 4, no restore is needed.** Migration `0005` only
 widens a constraint. `v0.5.0` shows its five cards and keeps collecting, the Antigravity rows stay
@@ -341,8 +356,9 @@ rehearsed on a disposable database on 2026-12-23. It says nothing about later mi
 each one the same way before you rely on it.
 
 Until the next deploy, `v0.5.0` cannot back up or restore that database: its `db:backup` and
-`db:restore` refuse schema 5. To take a backup in that state, run `pnpm run db:backup` from a
-checkout of the newer release. It only reads the database.
+`db:restore` refuse schema 5. To take a backup in that state, leave the production checkout where it
+is. In the same shell, enter another checkout that is on the newer release and has its dependencies
+installed, and run `AUD_DATA_DIR="$DATA_DIR" pnpm run db:backup`. It only reads the database.
 
 Restore the backup from before the deploy only when:
 
@@ -351,6 +367,8 @@ Restore the backup from before the deploy only when:
 - the older build must be able to take its own backups again.
 
 A restore loses every reading and every Settings change made after that backup. Finish the rollback
-first, then follow [Setup](setup.md#backup-and-restore) §1 in the production checkout. The older
-build must run `db:restore`, because the newer one migrates the backup forward again. The replaced
-database stays beside the restored one as `usage.db.pre-restore-<UTC timestamp>`.
+first. Then, in the production checkout, follow the stop, restore, and start commands in
+[Setup](setup.md#backup-and-restore) §1 with the backup file you recorded, and with the same
+`AUD_DATA_DIR` as for the backup if you had set one. The older build must run `db:restore`, because
+the newer one migrates the backup forward again. The replaced database stays beside the restored one
+as `usage.db.pre-restore-<UTC timestamp>`.
