@@ -52,6 +52,18 @@ before source, dependencies or `.next` change, so the collector never runs again
 a half-installed tree and the web unit never serves a build being replaced. On this
 machine a deploy took about half a minute, `pnpm run verify` included.
 
+Do two things before step 1, in the shell that will run the blocks:
+
+- **Check the CLIs.** `command -v codex agy` must print two paths. Step 3 runs the installer, which
+  bakes the `PATH` of the units from this shell. Without one of the CLIs it only warns, the deploy
+  succeeds, and that provider's card reads `cli_not_found` until the installer runs again.
+- **Back up the database.** The blocks do not take a backup. In the production checkout, still on the
+  previous commit, run `pnpm run db:backup`. The units may keep running. The command prints the file
+  and its `schemaVersion`; record the file with the two SHAs. It reads the data directory from
+  `AUD_DATA_DIR` in this shell, then `collector.env`, then the default, as the installer does. The
+  file holds the saved keys in plaintext ([Setup](setup.md#backup-and-restore) §1).
+  [Rollback across a migration](#rollback-across-a-migration) says when you need it.
+
 Run the blocks in one shell, in order. Each block after the preflight starts only
 when `CANDIDATE` is set and stops at its first failing command, and a unit that does
 not stop clears `CANDIDATE`. Pasting the whole procedure therefore cannot stop the
@@ -308,3 +320,37 @@ but is not `pnpm@<version>+sha512.<hash>`. A commit from before the move to pnpm
 both bundled with Node. `npm ci` deletes the pnpm `node_modules` before it installs.
 The checkout stays detached; a later deploy repeats the normal fetch-and-detach
 procedure from `origin/main`.
+
+### Rollback across a migration
+
+The rollback block restores code, not data. The database keeps every migration that the newer commit
+applied, and there is no down migration. The new build migrates when it first opens the database. In
+step 3 of the deploy that is the first request to the new web unit, normally the one `curl` makes. A
+deploy that failed before that left the schema as it was. Pending migrations apply in one transaction, so one that fails also
+leaves the old schema.
+
+Compare the versions with
+`sqlite3 -readonly "$DATA_DIR/usage.db" "select max(version) from schema_migrations"` (the verify
+block sets `DATA_DIR`) and the `schemaVersion` that the backup printed. When they are equal, the
+rollback needs nothing more.
+
+**From schema 5 to `v0.5.0`, which knows schema 4, no restore is needed.** Migration `0005` only
+widens a constraint. `v0.5.0` shows its five cards and keeps collecting, the Antigravity rows stay
+in the database unread, and a later deploy continues from there without migrating again. This was
+rehearsed on a disposable database on 2026-12-23. It says nothing about later migrations: rehearse
+each one the same way before you rely on it.
+
+Until the next deploy, `v0.5.0` cannot back up or restore that database: its `db:backup` and
+`db:restore` refuse schema 5. To take a backup in that state, run `pnpm run db:backup` from a
+checkout of the newer release. It only reads the database.
+
+Restore the backup from before the deploy only when:
+
+- the database is damaged;
+- the older build cannot work with the newer schema; or
+- the older build must be able to take its own backups again.
+
+A restore loses every reading and every Settings change made after that backup. Finish the rollback
+first, then follow [Setup](setup.md#backup-and-restore) §1 in the production checkout. The older
+build must run `db:restore`, because the newer one migrates the backup forward again. The replaced
+database stays beside the restored one as `usage.db.pre-restore-<UTC timestamp>`.
