@@ -2,6 +2,20 @@
 
 ## 2026-12-23
 
+- **Update**: release `v0.6.0` is prepared. `package.json`, the HTTP `User-Agent`, and the Codex
+  `clientInfo` move to `0.6.0`, and [CHANGELOG](../CHANGELOG.md) gains the `0.6.0` entry for the
+  removed **Today** chart (#65), the Antigravity provider (#66), and the Codex spawn fix (#67). All
+  three are merged, which supersedes "not merged" in the entries below; none is deployed yet. The
+  public one-line command in [README](../README.md) and [Setup](operations/setup.md#command-interface)
+  now pins `v0.6.0`, and the plan
+  [§4.1.1](plan/ai-usage-dashboard-implementation-plan.md#411-managed-linux-installation) records the
+  move. The tag is created on the merge commit after this change lands.
+  - **Runbook:** [Production checkout](operations/production-checkout.md) now asks for a database
+    backup and for `codex` and `agy` on `PATH` before step 1, and says what a rollback across a
+    migration means for the database.
+  - **Discovery:** in a rehearsal on a disposable database, `v0.5.0` ran on schema 5: it showed five
+    cards, collected, and left the Antigravity rows in place. Its `db:backup` and `db:restore` refused
+    schema 5, and it restored its own schema 4 backup.
 - **Update**: a Codex CLI that gets no file descriptors no longer ends the collector. Node then returns
   a child without streams and reports the failure through `error` alone, which nothing listened to: a
   scheduled collection stored no provider's result. A manual refresh recorded `unknown_error`, and the

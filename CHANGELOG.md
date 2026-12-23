@@ -4,6 +4,53 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-23
+
+**Before you upgrade:** back up the database. Migration `0005` rebuilds the two tables that hold
+collection attempts and readings, and it runs the first time the new version opens the database. In a
+checkout, run `pnpm run db:backup` (Setup §1). A managed `ai-usage-dashboard update` takes a verified
+backup itself.
+
+**After you upgrade:** to use the Antigravity card, sign in with `agy login` and run the installer
+again from a shell that has `agy` on its `PATH`. Installed services keep the `PATH` of their last
+install, so until then the card reads `cli_not_found`.
+
+- Checkout on Linux: `scripts/install-systemd.sh --install --enable --with-web`.
+- Checkout on macOS: `scripts/install-launchd.sh --install --enable --with-web`.
+- Managed installation: run `ai-usage-dashboard update` first. Then stop the dashboard and its timer,
+  and run the one-line installer once more with the version that is now installed. The exact commands
+  are in Setup §12, "Adding Antigravity to an existing installation".
+
+### Added
+
+- Antigravity is the sixth provider. Its card shows the 5-hour and 7-day windows of each quota group,
+  read through the Antigravity CLI (`agy` 1.6.3 or newer) with no key and no setting. A window with
+  nothing used reads `not started`. The groups have separate limits, so the card suggests switching
+  only when every group is at its switch threshold (Setup §2). The card is **untested on macOS**: the
+  CLI runs with a separate `HOME`, which may hide the login Keychain, and a signed-in CLI would then
+  read `not_configured`.
+- `AUD_THRESHOLDS` accepts Antigravity keys, such as `antigravity:gemini:5h`.
+
+### Changed
+
+- The systemd, launchd, and managed installers add the directory of `agy` to the `PATH` of the
+  services, and warn when they do not find it.
+- The dashboard shows six cards, with Antigravity between Claude Code and OpenCode Go. The OpenCode Go
+  card is as wide as the others.
+
+### Removed
+
+- The **Today** chart on the OpenCode Go card. Its readings stay in the database and in the History
+  panel.
+- The `today` field in the responses of `GET /api/overview` and
+  `POST /api/providers/<provider>/refresh`. A script that reads it must stop doing so.
+
+### Fixed
+
+- A Codex CLI that cannot start because the system has no free file descriptors no longer ends the
+  scheduled collection before any provider's result is stored. Codex now reads `process_failed`, and
+  the other providers keep their results.
+
 ## [0.5.0] - 2026-11-18
 
 ### Added
@@ -94,6 +141,7 @@ First public release.
 - MIT license, third-party notices for the Lobe Icons marks, contributing and security policies,
   GitHub issue templates, and CI that runs `pnpm run verify`.
 
+[0.6.0]: https://github.com/baktiaditya/ai-usage-dashboard/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/baktiaditya/ai-usage-dashboard/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/baktiaditya/ai-usage-dashboard/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/baktiaditya/ai-usage-dashboard/compare/v0.3.0...v0.4.0
