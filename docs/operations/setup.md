@@ -200,7 +200,8 @@ your real `HOME`, which the separate one does not see, so the card reads `not_co
 An installed service keeps the `PATH` from install time, so re-run the installer after installing the
 CLI. For a manual installation, run `scripts/install-systemd.sh --install --enable --with-web` on Linux
 or `scripts/install-launchd.sh --install --enable --with-web` on macOS, and leave out `--with-web` if
-you installed only the collector. For a managed one, follow the steps in
+you installed only the collector. On macOS, add the same `--label-prefix` and `--log-dir` you installed
+with, if you changed them. For a managed installation, follow the steps in
 [§12](#adding-antigravity-to-an-existing-installation).
 
 Minimum supported version: **`agy` 1.6.3**, the version the adapter is live-verified against on
@@ -611,9 +612,11 @@ launchctl print "gui/$(id -u)/io.github.baktiaditya.ai-usage-dashboard.collector
 The labels are `io.github.baktiaditya.ai-usage-dashboard.collector` and
 `io.github.baktiaditya.ai-usage-dashboard.web`. `--label-prefix <prefix>` derives both from
 one prefix, and `--log-dir <absolute-path>` moves the logs (default
-`~/Library/Logs/ai-usage-dashboard`). Give `--status` and `--disable` the same values you
-installed with; an overridden run never touches the production labels. `--install` without
-`--enable` disables each installed label, because launchd loads every plist in
+`~/Library/Logs/ai-usage-dashboard`). Give every later run of the installer,
+`--status` and `--disable` included, the same values you installed with: without them it uses the
+default labels and log directory, and does not touch agents under another prefix. An overridden run
+never touches the production labels.
+`--install` without `--enable` disables each installed label, because launchd loads every plist in
 `~/Library/LaunchAgents` at login unless its label is disabled.
 
 The installer resolves absolute `node`, `tsx`, `codex`, and `agy` paths and bakes an explicit

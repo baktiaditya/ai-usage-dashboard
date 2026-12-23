@@ -201,7 +201,8 @@ Re-running the installer also restarts the web unit on the new build. Database m
 automatically when the collector or the server next opens the database. To keep a separate
 checkout with rollback, follow [Production checkout](docs/operations/production-checkout.md).
 On macOS, re-run `scripts/install-launchd.sh --install --enable --with-web` after `pnpm run
-build` instead. On either, leave out `--with-web` if you installed only the collector.
+build` instead, with the same `--label-prefix` and `--log-dir` you installed with, if you changed them.
+On either, leave out `--with-web` if you installed only the collector.
 
 #### Uninstall
 
