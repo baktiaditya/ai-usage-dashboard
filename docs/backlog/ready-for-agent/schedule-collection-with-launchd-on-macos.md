@@ -427,6 +427,9 @@ labels, and restore commands use only the fixture database. Do not run the check
 - the "Background Items Added" notification and the name shown under Login Items, and that
   switching it off leaves the label unloaded and `--status` saying so;
 - a Codex reading with the default `file` credential store, and, if available, with `keyring`;
+- an Antigravity reading, with `agy` signed in. The adapter runs `agy` with a separate `HOME`, which
+  may hide the login Keychain; a signed-in CLI that reads `not_configured` on the card shows that it
+  does. Record the result here and in Setup §2;
 - the macOS version tested. A third-party report describes `bootstrap` returning error 5 on
   macOS 26 with nothing loaded, while the legacy `launchctl load -w` worked. If that reproduces,
   record it, and decide on a fallback then rather than guessing now.

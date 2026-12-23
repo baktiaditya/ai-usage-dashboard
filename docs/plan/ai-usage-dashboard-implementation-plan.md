@@ -6,7 +6,7 @@ description: Product authority — localhost quota/balance dashboard scope, prov
 
 # AI Usage Dashboard — Implementation Plan
 
-A local dashboard for monitoring Codex, Claude Code, and OpenCode Go quota and DeepSeek and OpenRouter balances.
+A local dashboard for monitoring Codex, Claude Code, Antigravity, and OpenCode Go quota and DeepSeek and OpenRouter balances.
 
 ## 0. Machine validation baseline
 
@@ -54,8 +54,8 @@ No secrets, emails, account IDs, raw auth payloads, or point-in-time quota value
 
 Build a single `localhost-first` dashboard answering three questions: how much subscription quota remains, how much API credit remains, and when a provider needs manual review or replacement.
 
-- Show the current state of all five providers on one screen. OpenCode Go joined the original
-  four on 2026-09-30 (see the [log](../log.md)).
+- Show the current state of all six providers on one screen. OpenCode Go joined the original
+  four on 2026-09-30, and Antigravity joined on 2026-12-23 (see the [log](../log.md)).
 - Store historical snapshots so usage trends can be analyzed without conflating different metric types.
 - Keep credentials and session tokens local and managed by their original source wherever possible.
 - Stay useful when one adapter fails or an upstream format changes.
@@ -67,7 +67,7 @@ The dashboard makes no automatic routing decisions in the MVP. It only presents 
 - **Localhost-first:** UI and API bind explicitly to `127.0.0.1`; not just checking request headers or addresses.
 - **Quota, counters, and money kept separate:** a quota window is a gauge; `total_usage` is a cumulative counter; a balance is a money value per currency. The three are never summed into a single number.
 - **Structured source first:** use documented APIs/provider interfaces. Do not read tokens from auth files, call internal endpoints with extracted tokens, or parse terminal UI when a structured interface is available. Claude quota carries the single exception, and only because no documented interface answers while no session is live: an optional, default-off probe may send a minimal Messages API request with a token the user mints deliberately through `claude setup-token`, and read the undocumented unified rate-limit headers of its response. It never extracts a token from `~/.claude/.credentials.json`, never presents itself as Claude Code, and terminal UI is still never parsed for a value the dashboard stores.
-- **Separate pull and event ingestion:** Codex, DeepSeek, and OpenRouter can be polled; Claude quota arrives via the status line while Claude is active, and additionally from the optional Claude quota probe when the user has enabled it.
+- **Separate pull and event ingestion:** Codex, Antigravity, OpenCode Go, DeepSeek, and OpenRouter can be polled; Claude quota arrives via the status line while Claude is active, and additionally from the optional Claude quota probe when the user has enabled it.
 - **Read-only behavior:** the application only reads provider state, with one exception: the optional Claude quota probe (§3.1) sends `POST /v1/messages`, a real one-token inference request that spends a small amount of the subscription usage it measures. It changes no plan, key, or account setting. Note: the OpenRouter Management Key remains a powerful administrative credential even though the adapter only calls `GET`.
 - **Graceful degradation:** one provider's failure or missing configuration does not fail the other providers.
 - **No raw payload storage:** validate payloads at the boundary, pick the needed fields, then discard the raw payload.
@@ -133,8 +133,8 @@ Added 2026-09-30 (see the [log](../log.md)), delivered from the now archived bri
 
 #### Antigravity
 
-Accepted 2026-12-23 (see the [log](../log.md#2026-12-23)), not implemented yet. The work is specified
-in the [brief](../backlog/ready-for-agent/add-antigravity-quota.md).
+Added 2026-12-23 (see the [log](../log.md#2026-12-23)), delivered from the now archived brief
+[add-antigravity-quota](../backlog/archive/add-antigravity-quota.md).
 
 - Run `agy usage --json`, the CLI's own quota command. It starts no conversation and spends no
   tokens. Its output has no documented schema or stability promise, so any drift is an error and
@@ -151,7 +151,7 @@ in the [brief](../backlog/ready-for-agent/add-antigravity-quota.md).
 
 ### 3.2 Dashboard
 
-- Four provider cards with `healthy`, `stale`, `unavailable`, or `error` status.
+- Six provider cards with `healthy`, `stale`, `unavailable`, or `error` status.
 - Codex and Claude Code quota progress bars per window plus reset time; UI labels derive from duration/source, not from array position alone.
 - DeepSeek balances per currency, plus OpenRouter total credits, total usage, and remaining in USD.
 - `source observed at`, `last successful collection`, and data age per provider.
@@ -159,10 +159,9 @@ in the [brief](../backlog/ready-for-agent/add-antigravity-quota.md).
 - Overridable initial defaults: quota remaining `<=20%` becomes `watch` and `<=10%` becomes `switch_suggested`; balance thresholds are configured per provider and currency so USD/CNY never mix.
 - Antigravity advisories judge each quota group separately, because the groups have separate limits:
   `switch_suggested` needs every group at its switch threshold, and one group alone gives `watch`.
-  Accepted 2026-12-23, not implemented yet.
-- With Antigravity the grid will hold six cards in three rows: Codex and Claude Code, Antigravity and
-  OpenCode Go, DeepSeek and OpenRouter. Accepted 2026-12-23, not implemented yet. The OpenCode Go
-  **Today** chart is already removed to make that fit; its history stays in the History panel.
+- At a desktop width the grid holds the six cards in three rows: Codex and Claude Code, Antigravity
+  and OpenCode Go, DeepSeek and OpenRouter. The Antigravity card lists its windows under a heading per
+  quota group. OpenCode Go has no **Today** chart; its history is in the History panel.
 - History charts by metric type:
   - quota: latest/min/max utilization per window; never summed as daily usage;
   - OpenRouter: `total_usage` deltas for today/7/30 days only when a pre-period baseline exists;
@@ -177,7 +176,7 @@ in the [brief](../backlog/ready-for-agent/add-antigravity-quota.md).
 - Provide a one-shot command, e.g. `pnpm run collect`, as the single orchestration path for scheduled and manual collection.
 - Run that command every 5 minutes by default via a user-level `systemd` service + timer on Linux, or a per-user launchd LaunchAgent on macOS. Do not rely on in-process Next.js intervals as the primary scheduler. The launchd scope was accepted on 2026-10-07 and implemented the same day; native technical lifecycle checks passed on macOS 15 ARM64, while the user-assisted sleep/wake, logout/login, Login Items, and keyring checks remain open in the [macOS scheduler brief](../backlog/ready-for-agent/schedule-collection-with-launchd-on-macos.md) and the [2026-10-07 log](../log.md#2026-10-07).
 - Optionally serve the dashboard itself with `--with-web`: a user-level web unit at boot on Linux, or a LaunchAgent at login on macOS. macOS agents run only during the user's login session; collection while logged out is outside scope. See the 2026-09-14 and 2026-10-07 decisions in the [log](../log.md).
-- Pull Codex, DeepSeek, and OpenRouter in parallel with independent timeouts; ingest the Claude
+- Pull Codex, Antigravity, OpenCode Go, DeepSeek, and OpenRouter in parallel with independent timeouts; ingest the Claude
   spool in the same run. When the optional Claude quota probe of §3.1 is configured, the spool is
   read first; a fresh spool reading answers the run and no probe is sent. Otherwise the probe joins
   that parallel pull. Its five-minute floor is a property of the probe itself, not of the timer: a
@@ -431,7 +430,7 @@ The MVP may proceed with unavailable adapters, but acceptance for a given provid
 
 ## 7. MVP acceptance criteria
 
-- One page shows the last known state of all five providers without blocking when one adapter fails or is unconfigured.
+- One page shows the last known state of all six providers without blocking when one adapter fails or is unconfigured.
 - Codex reads quota via `account/rateLimits/read`; it does not read auth files or parse terminal UI.
 - Claude shows quota only from a validated, still-fresh observation — the status-line spool by
   default, or the optional §3.1 probe when the user has configured it. With neither, the card shows

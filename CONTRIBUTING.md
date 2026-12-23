@@ -92,8 +92,10 @@ nothing in the product, the build, or the test suite requires them, so you can i
 
 ## Adding a provider
 
-OpenCode Go ([PR #20](https://github.com/baktiaditya/ai-usage-dashboard/pull/20)) is the most recent
-complete example; follow its shape. Confirm each path against `src/` before you start, because the
+Antigravity ([issue #64](https://github.com/baktiaditya/ai-usage-dashboard/issues/64)) is the most
+recent complete example, and shows a provider read through a CLI. OpenCode Go
+([PR #20](https://github.com/baktiaditya/ai-usage-dashboard/pull/20)) shows one with a key saved in
+Settings. Follow the closer shape. Confirm each path against `src/` before you start, because the
 provider lists are hard-coded.
 
 1. **Domain.** Add the provider id to `PROVIDERS` in `src/lib/domain.ts` (that order is the display
@@ -106,21 +108,23 @@ provider lists are hard-coded.
    `buildAdapters` in `src/lib/collector/index.ts`, and into the credential map in
    `src/lib/db/credentials.ts` when it has a saved key.
 3. **Migration.** SQLite cannot alter a `CHECK` constraint, so widening the `provider` CHECK means
-   rebuilding every table that carries it. Follow `drizzle/0004_opencode_go_provider.sql`: create a
+   rebuilding every table that carries it. Follow `drizzle/0005_antigravity_provider.sql`, or
+   `0004_opencode_go_provider.sql` when `provider_credentials` widens too: create a
    `<table>_rebuild`, copy every row with its id, drop the original, rename the rebuild into place,
    and recreate its indexes verbatim. `collector_attempts` and `provider_snapshots` are parents of
    `ON DELETE CASCADE` keys, so the runner applies migrations with foreign keys off and runs
    `PRAGMA foreign_key_check` before commit — a rebuild with enforcement on would delete the
-   history. `tests/integration/migration-0004.test.ts` proves rows, ids, and cascades survive. New
+   history. `tests/integration/migration-0005.test.ts` proves rows, ids, and cascades survive. New
    migration files are embedded with `pnpm run db:build-migrations`;
    `tests/unit/migrations-sync.test.ts` fails if `src/lib/db/migrations.generated.ts` drifts from
    `drizzle/`.
 4. **Surface.** Add the logo mark to `src/components/provider-logo.tsx` and record its source and
    license in `THIRD_PARTY_NOTICES.md`; add the Settings field and label in
-   `src/components/settings-dialog.tsx`; seed a demo state in `scripts/seed-demo.ts`; and handle any
+   `src/components/settings-dialog.tsx` when it has a saved key; seed a demo state in `scripts/seed-demo.ts`; and handle any
    card or chart behavior driven by the provider kind in `src/lib/queries/overview.ts`.
-5. **Docs.** Add the provider to the README table and Setup §4, record the contract in plan §3 and
-   the gate result in `docs/discovery/m0-discovery.md`, and add an entry to `docs/log.md`.
+5. **Docs.** Add the provider to the README table and Setup (§2 for a CLI, §4 for a saved key), record
+   the contract in plan §3 and the gate result in `docs/discovery/m0-discovery.md`, and add an entry
+   to `docs/log.md`.
 
 Also extend the collector and migration integration tests so the new provider's success and failure
 paths are covered.

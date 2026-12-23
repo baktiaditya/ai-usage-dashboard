@@ -313,7 +313,7 @@ development server and again in production after the deploy, both with `success`
 delivered from the now archived
 [implementation brief](../backlog/archive/add-opencode-go-quota.md).
 
-### Antigravity — source PASSED (live, 2026-12-23), adapter not built
+### Antigravity — PASSED (live, 2026-12-23)
 
 Probed on this Linux machine with the signed-in CLI, versions 1.6.2 and 1.6.3. No percentage, reset
 time, or account value is recorded here. The CLI's documentation covers the `--json` flag but gives
@@ -349,6 +349,14 @@ Facts that drove the contract in [plan §3.1](../plan/ai-usage-dashboard-impleme
    (<https://antigravity.google/docs/cli/troubleshooting>).
 5. **Exit 1 from `agy login --status` does not prove signed out.** The command checks the saved sign-in
    over the network, so an outage gives the same exit code. Only its stderr separates the two.
+
+**Gate closed** the same day by the finished adapter. One `collect.ts --provider=antigravity` run
+against an empty data directory, in a transient user unit with the collector unit's hardening, ended
+in `success` and stored both windows of both groups. The unit ran two `agy` processes, one after the
+other (`usage`, then `--version`), and no MCP server; nothing was left running, and the installed CLI
+stayed at 1.6.3. Neither the data directory nor the unit's journal held the account email. The work
+was delivered from the now archived
+[implementation brief](../backlog/archive/add-antigravity-quota.md).
 
 Not proven: macOS, where a separate `HOME` may hide the login Keychain, and an exhausted window.
 

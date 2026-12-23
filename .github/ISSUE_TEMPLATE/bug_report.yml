@@ -45,6 +45,7 @@ body:
       options:
         - Codex
         - Claude Code
+        - Antigravity
         - OpenCode Go
         - DeepSeek
         - OpenRouter

@@ -7,7 +7,15 @@ title: Add Antigravity quota
 
 ## Status
 
-Ready for agent
+Archived
+
+Delivered for issue #64 in two pull requests:
+[PR #65](https://github.com/baktiaditya/ai-usage-dashboard/pull/65) removed the **Today** chart, and
+the pull request from branch `feat/antigravity-quota` added the provider. The contract lives in
+[plan §3.1 and §3.2](../../plan/ai-usage-dashboard-implementation-plan.md),
+[M0 discovery](../../discovery/m0-discovery.md), and [Setup](../../operations/setup.md) §2; the
+delivery is recorded in the [log](../../log.md#2026-12-23). The canonical documents above state the
+delivered rules; this brief is not updated further.
 
 The status above must match the directory that contains this brief. Move the file with
 `git mv` when its readiness changes.
