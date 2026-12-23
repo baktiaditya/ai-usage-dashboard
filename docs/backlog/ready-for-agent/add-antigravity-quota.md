@@ -122,8 +122,8 @@ Linux. PR 2 below starts after PR 1 is on its branch's final head.
      proxy, and CA variables the CLI needs. Never pass the user's real `HOME`.
    - The rules above apply to every `agy` call, `--version` and `login --status` included. One
      20-second budget covers all calls of a collection and ends as `timeout`. Output over the bound is
-     `process_failed` for `usage` and `login --status`. Exit 0 from `usage` with a `status` other than `SUCCESS`, or with output that is
-     not JSON, is `schema_mismatch`.
+     `process_failed` for `usage` and `login --status`. Exit 0 from `usage` with a `status` other than
+     `SUCCESS`, or with output that is not JSON, is `schema_mismatch`.
    - Keep the directory between runs. Two overlapping runs, such as a scheduled run and a manual
      refresh, must both succeed.
    - Take the group key from the bucket id by removing its `-<window>` suffix (`gemini`, `3p`) and
