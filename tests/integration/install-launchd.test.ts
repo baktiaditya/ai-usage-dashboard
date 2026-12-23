@@ -60,9 +60,11 @@ beforeEach(() => {
   mkdirSync(stubDir, { recursive: true });
   mkdirSync(stubBin, { recursive: true });
   symlinkSync(STUB, join(stubBin, 'launchctl'));
-  // A resolved codex keeps the installer's baked PATH deterministic and the
-  // render-only stderr empty on runners that have no Codex CLI installed.
-  writeFileSync(join(stubBin, 'codex'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  // A resolved codex and agy keep the installer's baked PATH deterministic and
+  // the render-only stderr empty on runners that have neither CLI installed.
+  for (const cli of ['codex', 'agy']) {
+    writeFileSync(join(stubBin, cli), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  }
   generatedBefore = new Set(existsSync(GEN_DIR) ? readdirSync(GEN_DIR) : []);
 });
 
@@ -173,6 +175,38 @@ describe('install-launchd.sh render-only default', () => {
     expect(plistLabel(join(GEN_DIR, `${CUSTOM_PREFIX}.web.plist`))).toBe(`${CUSTOM_PREFIX}.web`);
     expect(calls()).toEqual([]);
     expectNoProductionSurfaces();
+  });
+});
+
+describe('install-launchd.sh and the Antigravity CLI', () => {
+  const bakedPath = (): string => {
+    const plist = readFileSync(join(GEN_DIR, `${CUSTOM_PREFIX}.collector.plist`), 'utf8');
+    return /<key>PATH<\/key>\s*<string>([^<]+)<\/string>/.exec(plist)?.[1] ?? '';
+  };
+  const withoutAgy = (process.env['PATH'] ?? '')
+    .split(':')
+    .filter((dir) => dir !== '' && !existsSync(join(dir, 'agy')))
+    .join(':');
+
+  it('bakes the agy directory into PATH', () => {
+    rmSync(join(stubBin, 'agy'));
+    const agyDir = join(fixture, 'agy-bin');
+    mkdirSync(agyDir);
+    writeFileSync(join(agyDir, 'agy'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    const r = run(customArgs(), {
+      PATH: `${agyDir}:${stubBin}:${dirname(process.execPath)}:${withoutAgy}`,
+    });
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+    expect(bakedPath().split(':')).toEqual(expect.arrayContaining([stubBin, agyDir]));
+  });
+
+  it('warns and still renders without agy', () => {
+    rmSync(join(stubBin, 'agy'));
+    const r = run(customArgs(), { PATH: `${stubBin}:${withoutAgy}` });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stderr).toContain('warning: agy not found on PATH');
+    expect(bakedPath()).toContain(stubBin);
   });
 });
 
