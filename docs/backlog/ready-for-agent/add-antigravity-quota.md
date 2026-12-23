@@ -122,7 +122,7 @@ Linux. PR 2 below starts after PR 1 is on its branch's final head.
      proxy, and CA variables the CLI needs. Never pass the user's real `HOME`.
    - The rules above apply to every `agy` call, `--version` and `login --status` included. One
      20-second budget covers all calls of a collection and ends as `timeout`. Output over the bound is
-     `process_failed`. Exit 0 from `usage` with a `status` other than `SUCCESS`, or with output that is
+     `process_failed` for `usage` and `login --status`. Exit 0 from `usage` with a `status` other than `SUCCESS`, or with output that is
      not JSON, is `schema_mismatch`.
    - Keep the directory between runs. Two overlapping runs, such as a scheduled run and a manual
      refresh, must both succeed.
@@ -135,8 +135,11 @@ Linux. PR 2 below starts after PR 1 is on its branch's final head.
      window, an id without its window suffix, a duplicate group and window, or a missing or
      out-of-range fraction is `schema_mismatch` and stores nothing. A used window without a valid
      `reset_time` is `schema_mismatch` too.
-   - Set `sourceVersion` to `antigravity-cli/<version>` from `agy --version`. `usageAllowed` and
-     `limitReachedCode` are `null`; the source reports neither.
+   - Set `sourceVersion` to `antigravity-cli/<version>` from `agy --version`. The version is
+     diagnostic: when that call fails, exceeds the output bound, or prints no readable version, store
+     `antigravity-cli/unknown` and keep the quota. Only the shared budget running out still ends the
+     collection, as `timeout`. `usageAllowed` and `limitReachedCode` are `null`; the source reports
+     neither.
    - Map failures by exit code first: no executable is `cli_not_found`, and a process that cannot
      start is `process_failed`. After a failed `usage` call, run `login --status`. Exit 0 is
      `upstream_error`. After exit 1, look in memory for the signed-out sentence, `not signed in`, on
@@ -228,7 +231,10 @@ PR 2:
 - [ ] With a valid sign-in and no network, `login --status` exits 1 and the card renders `error` with
       `network_error`, without the `agy login` hint. So does any exit 1 whose stderr lacks the
       signed-out sentence.
-- [ ] Output over the bound is `process_failed`, and a budget used up by any of the calls is `timeout`.
+- [ ] Output over the bound from `usage` or `login --status` is `process_failed`, and a budget used up
+      by any of the calls is `timeout`.
+- [ ] When `agy --version` fails or prints no readable version, the quota is still stored, with
+      `sourceVersion` `antigravity-cli/unknown`.
 - [ ] Every `agy` call, `--version` and `login --status` included, receives the separate `HOME`, the
       auto-update switch, and `--log-file /dev/null`, and never the real `HOME`. The child is gone after
       success, failure, timeout, and abort.
