@@ -145,27 +145,46 @@ open(path, "w").write(json.dumps(data, indent=2) + "\n")
 PY
 }
 
+# Numbered after the fixture's highest migration, so the next real one needs no
+# change here. A list this cannot read, or one that disagrees with drizzle/,
+# stops the rehearsal: a skipped migration would leave recovery untested.
 add_rehearsal_migration() {
-  cat >"$FIXTURE/drizzle/0005_rehearsal.sql" <<'SQL'
--- Rehearsal-only migration: proves a failed candidate crosses the database
--- boundary and that the previous release's restore executable recovers it.
-CREATE TABLE rehearsal_marker (id INTEGER PRIMARY KEY) STRICT;
-SQL
-  python3 - "$FIXTURE/src/lib/db/migrations.generated.ts" <<'PY'
-import sys
-path = sys.argv[1]
-text = open(path).read()
-entry = '''  {
-    version: 5,
-    name: "0005_rehearsal.sql",
-    sql: "CREATE TABLE rehearsal_marker (id INTEGER PRIMARY KEY) STRICT;\\n",
-  },
+  python3 - "$FIXTURE" <<'PY'
+import pathlib, re, sys
+
+fixture = pathlib.Path(sys.argv[1])
+generated = fixture / "src/lib/db/migrations.generated.ts"
+
+
+def stop(reason):
+    raise SystemExit(f"cannot append rehearsal migration: {reason}")
+
+
+text = generated.read_text()
+listed = [int(v) for v in re.findall(r"^    version: (\d+),$", text, re.M)]
+files = sorted(int(p.name[:4]) for p in (fixture / "drizzle").glob("[0-9][0-9][0-9][0-9]_*.sql"))
+end = text.rfind("\n];\n")
+if not listed or end == -1:
+    stop(f"no migration list found in {generated}")
+if listed != files:
+    stop(f"{generated} lists {listed}, but drizzle/ holds {files}")
+
+version = listed[-1] + 1
+name = f"{version:04d}_rehearsal.sql"
+statement = "CREATE TABLE rehearsal_marker (id INTEGER PRIMARY KEY) STRICT;"
+(fixture / "drizzle" / name).write_text(
+    "-- Rehearsal-only migration: proves a failed candidate crosses the database\n"
+    "-- boundary and that the previous release's restore executable recovers it.\n"
+    f"{statement}\n"
+)
+entry = f'''  {{
+    version: {version},
+    name: "{name}",
+    sql: "{statement}\\n",
+  }},
 '''
-marker = "];"
-index = text.rfind(marker)
-if index == -1 or "version: 5" in text:
-    raise SystemExit("cannot append rehearsal migration")
-open(path, "w").write(text[:index] + entry + text[index:])
+generated.write_text(text[: end + 1] + entry + text[end + 1 :])
+print(f"  rehearsal migration: {name}")
 PY
 }
 
