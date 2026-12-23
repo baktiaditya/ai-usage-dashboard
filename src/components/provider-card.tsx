@@ -344,17 +344,6 @@ function WindowList({
               ended {absoluteTime(row.w.endedAt, timezone)} · no new window reported yet
             </p>
           </li>
-        ) : group !== null && row.w.usedPercent === 0 && row.w.resetsAt === null ? (
-          // Antigravity starts a window at its first use, so an unused one has
-          // no reset time to show, known or unknown.
-          <li
-            key={`${row.w.bucketId}-${row.w.windowKind}`}
-            data-testid={`window-${testId(row.w)}`}
-            className="flex items-baseline justify-between gap-2"
-          >
-            {heading(row.w)}
-            <span className="text-muted-foreground text-xs">not started</span>
-          </li>
         ) : (
           <li key={`${row.w.bucketId}-${row.w.windowKind}`} data-testid={`window-${testId(row.w)}`}>
             <div className="mb-1 flex items-baseline justify-between gap-2">
@@ -373,7 +362,13 @@ function WindowList({
               <span className="tabular">used {row.w.usedPercent.toFixed(1)}%</span>
               <span>
                 {row.w.resetsAt === null ? (
-                  'reset time unknown'
+                  // Antigravity starts a window at its first use, so an unused
+                  // one has no reset time yet, rather than an unknown one.
+                  group !== null && row.w.usedPercent === 0 ? (
+                    'starts on first use'
+                  ) : (
+                    'reset time unknown'
+                  )
                 ) : (
                   <>
                     resets {absoluteTime(row.w.resetsAt, timezone)}

@@ -2,6 +2,15 @@
 
 ## 2026-12-23
 
+- **Decision**: Bakti decided that an unused Antigravity window looks like any other window: `100.0%`
+  left with a full bar, `used 0.0%`, and `starts on first use` in place of the reset time, because the
+  window has no reset time until the quota is used
+  ([#71](https://github.com/baktiaditya/ai-usage-dashboard/pull/71)). This supersedes, for the card,
+  the `not started` choice in the #64 entry below. "Not started" stays the name of the concept in
+  [CONTEXT.md](../CONTEXT.md), an ended window still reads `not started`, and any other window without
+  a reset time still reads `reset time unknown`. [Setup §2](operations/setup.md#antigravity),
+  [Plan §9](plan/ai-usage-dashboard-implementation-plan.md), and the README image match. Installed
+  services need no action beyond the next deploy.
 - **Update**: the rerun instructions cover collector-only installations, and the
   [launchd brief](backlog/ready-for-agent/schedule-collection-with-launchd-on-macos.md) separates what
   [PR #44](https://github.com/baktiaditya/ai-usage-dashboard/pull/44) delivered from the real-Mac checks
