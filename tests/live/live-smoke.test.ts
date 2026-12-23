@@ -11,7 +11,11 @@
  * nothing they see is ever written to a fixture — a real quota percentage or
  * balance is exactly the kind of thing that must not end up in the repository.
  */
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { createAntigravityAdapter } from '@/lib/adapters/antigravity';
 import { CLAUDE_PROBE_WINDOWS, probeClaudeQuota } from '@/lib/adapters/claude-usage';
 import { createCodexAdapter } from '@/lib/adapters/codex';
 import { createDeepseekAdapter } from '@/lib/adapters/deepseek';
@@ -81,6 +85,23 @@ describeLive('live: claude status-line spool', () => {
       );
     }
   }, 20_000);
+});
+
+describeLive('live: agy usage', () => {
+  it('answers with well-formed groups from a separate HOME', async () => {
+    const homeDir = mkdtempSync(join(tmpdir(), 'aud-live-agy-'));
+    try {
+      const snap = await createAntigravityAdapter({ homeDir }).collect(signal());
+
+      expect(snap.kind).toBe('quota');
+      expect(snap.windows.length).toBeGreaterThan(0);
+      expect(snap.sourceVersion).toMatch(/^antigravity-cli\/\d/);
+      // Account identity must not survive normalisation.
+      expect(JSON.stringify(snap).includes('@')).toBe(false);
+    } finally {
+      rmSync(homeDir, { recursive: true, force: true });
+    }
+  }, 30_000);
 });
 
 describeWhen(saved.deepseekApiKey !== null)('live: deepseek balance', () => {
