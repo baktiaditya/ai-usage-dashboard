@@ -158,7 +158,8 @@ Linux. PR 2 below starts after PR 1 is on its branch's final head.
    window with no usage and no reset time reads `not started`, with no reset line. Both groups have
    the same window names, so this card's test ids name the group too: `window-antigravity-gemini-5h`.
    The other providers' cards do not change. The page subtitle counts six providers.
-7. **Logo.** Add the Antigravity mark in the style and with the attribution of the existing marks.
+7. **Logo.** Add the Antigravity mark in the style and with the attribution of the existing marks,
+   and add its name to `THIRD_PARTY_NOTICES.md`.
 8. **Installers.** Find `agy` as `codex` is found and add its directory to the baked `PATH`; warn, and
    continue, when it is absent. The managed installer records the directory on a fresh install, and on
    a repair run when the stored config has none. `update` cannot add it, because the installed
@@ -169,12 +170,15 @@ Linux. PR 2 below starts after PR 1 is on its branch's final head.
    and the key is left out, not written as `null`, while no directory is known, so that a recovery that
    returns to the previous release writes a state that release can read. Prove all three: the repair
    run, the old state file, and the recovery.
-9. **Demo data and docs.** Extend `scripts/seed-demo.ts`; update the README provider table, Setup,
-   and `docs/log.md`. Remove the "not implemented yet" notes from plan §3.1 and §3.2, correct the
-   provider counts in plan §1, §3.2, and §7, update the M0 heading and the gate count in
-   `docs/index.md` and `docs/discovery/index.md`, and regenerate `docs/assets/dashboard.png` from the
-   demo data. Setup states what is untested on macOS: a separate `HOME` may hide the login Keychain.
-   Add that check to the launchd brief's Mac checklist.
+9. **Demo data and docs.** Extend `scripts/seed-demo.ts`; update the README provider table,
+   prerequisites, and "Connect your providers" steps, the provider list in
+   `.github/ISSUE_TEMPLATE/bug_report.yml`, Setup, and `docs/log.md`. The README's managed-install
+   section also says how providers are set up, "keys are entered later in Settings, and Codex stays
+   with the Codex CLI"; add Antigravity there. Remove the "not implemented yet" notes from plan §3.1
+   and §3.2, correct the provider counts in plan §1, §3.2, and §7, update the M0 heading and the gate
+   count in `docs/index.md` and `docs/discovery/index.md`, and regenerate `docs/assets/dashboard.png`
+   from the demo data. Setup states what is untested on macOS: a separate `HOME` may hide the login
+   Keychain. Add that check to the launchd brief's Mac checklist.
 
 ## Files Touched
 
@@ -197,6 +201,7 @@ Linux. PR 2 below starts after PR 1 is on its branch's final head.
 | `tests/fixtures/antigravity/*.json`                                         | PR 2: synthetic fixtures                                |
 | `tests/unit/*`, `tests/integration/*`, `tests/e2e/*`, `tests/live/*`        | PR 1 and 2: suites that enumerate providers or cards    |
 | `README.md`, `docs/operations/setup.md`, `docs/log.md`                      | PR 1 and 2: documentation                               |
+| `THIRD_PARTY_NOTICES.md`, `.github/ISSUE_TEMPLATE/bug_report.yml`           | PR 2: logo notice, provider option                      |
 | `docs/plan/ai-usage-dashboard-implementation-plan.md`                       | PR 1: contract. PR 2: status notes, provider counts     |
 | `docs/discovery/m0-discovery.md`                                            | PR 1: live evidence. PR 2: heading                      |
 | `docs/index.md`, `docs/discovery/index.md`                                  | PR 2: gate count                                        |
