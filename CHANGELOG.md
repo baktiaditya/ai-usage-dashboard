@@ -10,7 +10,7 @@ All notable changes to this project are documented here. The format is based on
 needs no extra installer run for `agy`. The usual update of a checkout runs the installer anyway
 (README, "Update"), so run it from a shell that has `agy` on its `PATH`.
 
-**Upgrading from `v0.5.0` or older:** read the [0.6.0] entry first. Its backup and installer steps and
+**Upgrading from `v0.5.0` or older:** read the `0.6.0` entry first. Its backup and installer steps and
 its removals apply to you.
 
 ### Changed

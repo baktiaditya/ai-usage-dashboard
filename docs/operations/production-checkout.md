@@ -233,9 +233,9 @@ same shell.
 
 ## Rollback
 
-Before you roll back from `v0.6.0` to `v0.5.0`, remove every `antigravity` key from `AUD_THRESHOLDS`,
-in the shell that will run the block and in `collector.env`. `v0.5.0` refuses the key as a
-configuration error, so its installer fails and the block stops with both units down.
+Before you roll back from `v0.6.0` or later to `v0.5.0`, remove every `antigravity` key from
+`AUD_THRESHOLDS`, in the shell that will run the block and in `collector.env`. `v0.5.0` refuses the
+key as a configuration error, so its installer fails and the block stops with both units down.
 
 The block does not touch the database. When the newer commit brought a migration, read
 [Rollback across a migration](#rollback-across-a-migration) after it.

@@ -8,7 +8,10 @@
   entry sends upgraders from `v0.5.0` or older to the `0.6.0` entry first. The public one-line command
   in [README](../README.md) and [Setup](operations/setup.md#command-interface) now pins `v0.6.1`, and
   the plan [§4.1.1](plan/ai-usage-dashboard-implementation-plan.md#411-managed-linux-installation)
-  records the move. The tag is created on the merge commit after this change lands.
+  records the move. The rollback section of
+  [Production checkout](operations/production-checkout.md#rollback) now asks for the `AUD_THRESHOLDS`
+  cleanup before a rollback to `v0.5.0` from `v0.6.0` or later, not from `v0.6.0` alone. The tag is
+  created on the merge commit after this change lands.
 - **Decision**: Bakti decided that an unused Antigravity window looks like any other window: `100.0%`
   left with a full bar, `used 0.0%`, and `starts on first use` in place of the reset time, because the
   window has no reset time until the quota is used
