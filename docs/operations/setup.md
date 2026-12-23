@@ -99,7 +99,9 @@ pnpm run db:restore ~/usage-copy.db
 systemctl --user start ai-usage-dashboard-collector.timer ai-usage-dashboard-web.service
 ```
 
-On macOS (launchd), use the installer for the same stop and load steps:
+On macOS (launchd), use the installer for the same stop and load steps. Leave `--with-web` out of
+both lines if you installed only the collector, because `--enable --with-web` also installs and starts
+the web agent:
 
 ```bash
 scripts/install-launchd.sh --disable --with-web
@@ -196,8 +198,10 @@ The sign-in must be in the system keyring. Where no keyring is reachable, `agy` 
 your real `HOME`, which the separate one does not see, so the card reads `not_configured`.
 
 An installed service keeps the `PATH` from install time, so re-run the installer after installing the
-CLI: `scripts/install-systemd.sh --install --enable --with-web` for a manual installation, or the steps
-in [§12](#adding-antigravity-to-an-existing-installation) for a managed one.
+CLI. For a manual installation, run `scripts/install-systemd.sh --install --enable --with-web` on Linux
+or `scripts/install-launchd.sh --install --enable --with-web` on macOS, and leave out `--with-web` if
+you installed only the collector. For a managed one, follow the steps in
+[§12](#adding-antigravity-to-an-existing-installation).
 
 Minimum supported version: **`agy` 1.6.3**, the version the adapter is live-verified against on
 Linux ([M0 Discovery](../discovery/m0-discovery.md)). Older releases are untested. The JSON has no
@@ -953,7 +957,8 @@ override, and recent logs. If the label is not loaded, check System Settings →
 Login Items (& Extensions) → "Allow in the Background", where macOS lists the agents
 (possibly under the executable name, `node`) and any user can switch them off. After
 switching one back on, load it again with `--enable --with-web`, using the same
-`--label-prefix` and `--log-dir` you installed with. A job whose log directory is missing
+`--label-prefix` and `--log-dir` you installed with; leave out `--with-web` if you installed only
+the collector. A job whose log directory is missing
 fails to spawn with last exit code 78 (`EX_CONFIG`); the installer creates it `0700`, but
 delete it by hand at your peril.
 
