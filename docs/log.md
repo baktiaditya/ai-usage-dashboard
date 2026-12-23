@@ -2,6 +2,13 @@
 
 ## 2026-12-23
 
+- **Update**: release `v0.6.1` is prepared. `package.json`, the HTTP `User-Agent`, and the Codex
+  `clientInfo` move to `0.6.1`, and [CHANGELOG](../CHANGELOG.md) gains the `0.6.1` entry for the unused
+  Antigravity window (#71) and the installer rerun instructions (#70). It brings no migration, and the
+  entry sends upgraders from `v0.5.0` or older to the `0.6.0` entry first. The public one-line command
+  in [README](../README.md) and [Setup](operations/setup.md#command-interface) now pins `v0.6.1`, and
+  the plan [§4.1.1](plan/ai-usage-dashboard-implementation-plan.md#411-managed-linux-installation)
+  records the move. The tag is created on the merge commit after this change lands.
 - **Decision**: Bakti decided that an unused Antigravity window looks like any other window: `100.0%`
   left with a full bar, `used 0.0%`, and `starts on first use` in place of the reset time, because the
   window has no reset time until the quota is used
