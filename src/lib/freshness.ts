@@ -31,6 +31,7 @@ const PULL_PROVIDERS: ReadonlySet<Provider> = new Set([
   'deepseek',
   'openrouter',
   'opencode_go',
+  'antigravity',
 ]);
 
 export interface FreshnessInput {

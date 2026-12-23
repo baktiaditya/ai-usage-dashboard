@@ -11,9 +11,11 @@
  * Colors live beside the other theme tokens as `--logo-*` in `globals.css`.
  * Paths come from Lobe Icons (`@lobehub/icons-static-svg` 1.95.0, MIT,
  * © LobeHub): `codex-color`, `claudecode-color`, `deepseek-color`,
- * `openrouter-color`, and `opencode`, which ships only as a monochrome mark and
- * so takes the heading's text color on both themes. The marks are trademarks of
- * their owners, shown only to identify each provider.
+ * `openrouter-color`, `opencode`, which ships only as a monochrome mark and so
+ * takes the heading's text color on both themes, and `antigravity`, whose
+ * colored version is a stack of blurred layers: the plain mark is drawn in that
+ * version's blue instead. The marks are trademarks of their owners, shown only
+ * to identify each provider.
  */
 import type { SVGProps } from 'react';
 import type { Provider } from '@/lib/domain';
@@ -53,6 +55,12 @@ const MARKS: Record<Provider, Mark> = {
     viewBox: '0 0 24 24',
     d: 'M16 6H8v12h8V6zm4 16H4V2h16v20z',
     fill: 'var(--logo-opencode-go)',
+    fillRule: 'evenodd',
+  },
+  antigravity: {
+    viewBox: '0 0 24 24',
+    d: 'M21.751 22.607c1.34 1.005 3.35.335 1.508-1.508C17.73 15.74 18.904 1 12.037 1 5.17 1 6.342 15.74.815 21.1c-2.01 2.009.167 2.511 1.507 1.506 5.192-3.517 4.857-9.714 9.715-9.714 4.857 0 4.522 6.197 9.714 9.715z',
+    fill: 'var(--logo-antigravity)',
     fillRule: 'evenodd',
   },
 };

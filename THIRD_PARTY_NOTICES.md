@@ -8,7 +8,7 @@ reproduced here.
 The provider marks rendered by `src/components/provider-logo.tsx` are SVG paths
 from [Lobe Icons](https://github.com/lobehub/lobe-icons)
 (`@lobehub/icons-static-svg` 1.95.0): `codex-color`, `claudecode-color`,
-`deepseek-color`, `openrouter-color`, and `opencode`.
+`deepseek-color`, `openrouter-color`, `opencode`, and `antigravity`.
 
 MIT License
 

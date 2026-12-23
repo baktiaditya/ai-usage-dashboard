@@ -30,7 +30,7 @@ export const collectorAttempts = sqliteTable(
       .notNull()
       .references(() => collectorRuns.id, { onDelete: 'cascade' }),
     provider: text('provider', {
-      enum: ['codex', 'claude', 'deepseek', 'openrouter', 'opencode_go'],
+      enum: ['codex', 'claude', 'deepseek', 'openrouter', 'opencode_go', 'antigravity'],
     }).notNull(),
     outcome: text('outcome', { enum: ['success', 'unavailable', 'error'] }).notNull(),
     startedAt: text('started_at').notNull(),
@@ -53,7 +53,7 @@ export const providerSnapshots = sqliteTable(
       .notNull()
       .references(() => collectorAttempts.id, { onDelete: 'cascade' }),
     provider: text('provider', {
-      enum: ['codex', 'claude', 'deepseek', 'openrouter', 'opencode_go'],
+      enum: ['codex', 'claude', 'deepseek', 'openrouter', 'opencode_go', 'antigravity'],
     }).notNull(),
     kind: text('kind', { enum: ['quota', 'credit'] }).notNull(),
     sourceObservedAt: text('source_observed_at').notNull(),
