@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-12-23
+
+**Upgrading from `v0.6.0`:** there is no database migration, and an Antigravity card that already works
+needs no extra installer run for `agy`. The usual update of a checkout runs the installer anyway
+(README, "Update"), so run it from a shell that has `agy` on its `PATH`.
+
+**Upgrading from `v0.5.0` or older:** read the `0.6.0` entry first. Its backup and installer steps and
+its removals apply to you.
+
+### Changed
+
+- An unused Antigravity window looks like any other window: `100.0%` left with a full bar, `used 0.0%`,
+  and `starts on first use` in place of the reset time. Before, it read only `not started` (Setup §2).
+
+### Fixed
+
+- The README and Setup now say when a rerun of the installer must leave out `--with-web`: when you
+  installed only the collector. On macOS, they also say to repeat a custom `--label-prefix` and
+  `--log-dir`. The scripts did not change.
+
 ## [0.6.0] - 2026-12-23
 
 **Before you upgrade:** back up the database. Migration `0005` rebuilds the two tables that hold
@@ -142,6 +162,7 @@ First public release.
 - MIT license, third-party notices for the Lobe Icons marks, contributing and security policies,
   GitHub issue templates, and CI that runs `pnpm run verify`.
 
+[0.6.1]: https://github.com/baktiaditya/ai-usage-dashboard/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/baktiaditya/ai-usage-dashboard/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/baktiaditya/ai-usage-dashboard/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/baktiaditya/ai-usage-dashboard/compare/v0.4.0...v0.4.1
