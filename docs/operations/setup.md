@@ -172,10 +172,10 @@ on every pass. That command starts no conversation and spends no tokens.
 
 The card lists the windows of each quota group, "Gemini" and "Claude and GPT", under its own
 heading. Each group has a 5-hour and a 7-day window with the percentage **used** and its reset time. A
-window with nothing used reads `100.0%` left with a full bar, `used 0.0%`, and `reset time unknown`,
-because the CLI reports no usage and no real reset time for it. A group the CLI adds later appears
-under its own key, provided the key is 1 to 64 letters, digits, `_`, `.`, or `-`; any other key is a
-`schema_mismatch`. AI credits are not reported by this source.
+window with nothing used reads `100.0%` left with a full bar, `used 0.0%`, and `starts on first use`
+in place of a reset time, because it has no reset time until the quota is used. A group the CLI adds
+later appears under its own key, provided the key is 1 to 64 letters, digits, `_`, `.`, or `-`; any
+other key is a `schema_mismatch`. AI credits are not reported by this source.
 
 The groups have separate limits, so the advisory judges each one alone. One group at its limit gives
 **Watch**; **Switch suggested** needs every group at its switch threshold.

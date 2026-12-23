@@ -100,7 +100,8 @@ test('lists the Antigravity windows by group, and only watches while one group i
   const unused = other.getByTestId('window-antigravity-3p-5h');
   await expect(unused).toContainText('100.0%');
   await expect(unused).toContainText('used 0.0%');
-  await expect(unused).toContainText('reset time unknown');
+  await expect(unused).toContainText('starts on first use');
+  await expect(unused).not.toContainText('reset');
   await expect(unused.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
   await expect(other.getByTestId('window-antigravity-3p-weekly')).toContainText('used 31.0%');
 

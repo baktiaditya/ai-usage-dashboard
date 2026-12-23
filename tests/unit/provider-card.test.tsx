@@ -246,13 +246,21 @@ describe('Antigravity card', () => {
     );
   });
 
-  it('shows a full bar and an unknown reset time for a window with no usage and no reset', () => {
+  it('shows a full bar that starts on first use for a window with no usage and no reset', () => {
     renderCard(antigravity());
     const unused = screen.getByTestId('window-antigravity-3p-5h');
     expect(unused).toHaveTextContent(/^5 hour100\.0%left/);
     expect(unused).toHaveTextContent('used 0.0%');
-    expect(unused).toHaveTextContent('reset time unknown');
+    expect(unused).toHaveTextContent('starts on first use');
+    expect(unused).not.toHaveTextContent('reset');
     expect(within(unused).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
+  });
+
+  it('still says a reset time is unknown on a grouped window with usage', () => {
+    renderCard(antigravity({ windows: [window('gemini', '5h', 10, null)] }));
+    expect(screen.getByTestId('window-antigravity-gemini-5h')).toHaveTextContent(
+      'reset time unknown',
+    );
   });
 
   it('shows a group it does not know under its key', () => {

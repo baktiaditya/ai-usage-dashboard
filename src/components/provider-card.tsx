@@ -362,7 +362,13 @@ function WindowList({
               <span className="tabular">used {row.w.usedPercent.toFixed(1)}%</span>
               <span>
                 {row.w.resetsAt === null ? (
-                  'reset time unknown'
+                  // Antigravity starts a window at its first use, so an unused
+                  // one has no reset time yet, rather than an unknown one.
+                  group !== null && row.w.usedPercent === 0 ? (
+                    'starts on first use'
+                  ) : (
+                    'reset time unknown'
+                  )
                 ) : (
                   <>
                     resets {absoluteTime(row.w.resetsAt, timezone)}
