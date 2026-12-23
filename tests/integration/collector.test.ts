@@ -1,3 +1,4 @@
+import { ChildProcess, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -12,7 +13,12 @@ vi.mock('@/lib/adapters/openrouter', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/adapters/openrouter')>();
   return { ...actual, createOpenrouterAdapter: vi.fn(actual.createOpenrouterAdapter) };
 });
+vi.mock('node:child_process', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:child_process')>();
+  return { ...actual, spawn: vi.fn(actual.spawn) };
+});
 
+import { createCodexAdapter } from '@/lib/adapters/codex';
 import { createDeepseekAdapter } from '@/lib/adapters/deepseek';
 import { createOpenrouterAdapter } from '@/lib/adapters/openrouter';
 import { collectOnce, runAdapter } from '@/lib/collector/index';
@@ -255,6 +261,26 @@ describe('provider failure isolation', () => {
     const attempts = getLatestAttempts(t.db);
     expect(attempts.size).toBe(4);
     expect(attempts.get('openrouter')?.errorCode).toBe('upstream_error');
+  });
+
+  it('stores the other providers when the Codex CLI gets no file descriptors', async () => {
+    // What Node does on EMFILE: a child without streams, and `error` on the next tick.
+    vi.mocked(spawn).mockImplementationOnce(() => {
+      const child = new ChildProcess();
+      const error = Object.assign(new Error('spawn codex EMFILE'), { code: 'EMFILE' });
+      process.nextTick(() => child.emit('error', error));
+      return child;
+    });
+    const summary = await collectOnce({
+      db: t.db,
+      config,
+      trigger: 'scheduled',
+      adapters: [okAdapter('claude', 20), createCodexAdapter(), okAdapter('openrouter', 20)],
+    });
+
+    expect(summary).toMatchObject({ success: 2, error: 1, unavailable: 0 });
+    expect([...getLatestSnapshots(t.db).keys()].sort()).toEqual(['claude', 'openrouter']);
+    expect(getLatestAttempts(t.db).get('codex')?.errorCode).toBe('process_failed');
   });
 
   it('reports an attempt that could not be persisted as an error, never as success', async () => {

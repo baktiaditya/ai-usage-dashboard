@@ -1,10 +1,21 @@
-import { execFileSync } from 'node:child_process';
+import { ChildProcess, execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCodexAdapter } from '@/lib/adapters/codex';
 import { CollectionError } from '@/lib/errors';
 import { runAdapter } from '@/lib/collector/index';
+
+/** Set by a test to answer `spawn` itself; every other call starts a real process. */
+const spawnStub = vi.hoisted(() => ({ next: null as (() => unknown) | null }));
+vi.mock('node:child_process', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:child_process')>();
+  return {
+    ...actual,
+    spawn: (...args: Parameters<typeof actual.spawn>) =>
+      spawnStub.next ? spawnStub.next() : actual.spawn(...args),
+  };
+});
 
 const FAKE = join(process.cwd(), 'tests', 'helpers', 'fake-app-server', 'server.mjs');
 const FIXTURE = join(process.cwd(), 'tests', 'fixtures', 'codex', 'valid-0.154.0.json');
@@ -118,5 +129,44 @@ describe('codex app-server over a real child process', () => {
     // Give SIGTERM a moment to land.
     await new Promise((r) => setTimeout(r, 800));
     expect(countFakeProcesses()).toBeLessThanOrEqual(before);
+  });
+});
+
+describe('codex app-server that gets no file descriptors', () => {
+  afterEach(() => {
+    spawnStub.next = null;
+  });
+
+  /**
+   * What Node does on EMFILE: a child without streams or a pid, and `error` later.
+   * Resolves to the listeners `error` found; with none it would end the process.
+   */
+  function failSpawn(defer: (emit: () => void) => void): Promise<number> {
+    return new Promise((resolve) => {
+      spawnStub.next = () => {
+        const child = new ChildProcess();
+        defer(() => {
+          const listeners = child.listenerCount('error');
+          const error = Object.assign(new Error('spawn codex EMFILE'), { code: 'EMFILE' });
+          if (listeners > 0) child.emit('error', error);
+          resolve(listeners);
+        });
+        return child;
+      };
+    });
+  }
+
+  it.each([
+    ['on the next tick', (emit: () => void) => process.nextTick(emit)],
+    ['after the attempt is over', (emit: () => void) => setTimeout(emit, 50)],
+  ])('fails at once as process_failed when `error` fires %s', async (_, defer) => {
+    const listeners = failSpawn(defer);
+    const started = Date.now();
+    await expect(createCodexAdapter().collect(new AbortController().signal)).rejects.toMatchObject({
+      code: 'process_failed',
+      message: 'app-server could not be started: out of file descriptors',
+    });
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(await listeners).toBe(1);
   });
 });

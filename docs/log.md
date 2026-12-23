@@ -2,6 +2,11 @@
 
 ## 2026-12-23
 
+- **Update**: a Codex CLI that gets no file descriptors no longer ends the process. Node then returns a
+  child without streams and reports the failure through `error` alone, which nothing listened to: a
+  scheduled collection stored no provider's result, and a manual refresh could stop the web server. The
+  attempt is now `process_failed` at once, and the other providers keep their results. This is the rule
+  `agy` already follows, and existing installs need no action. Not merged or deployed yet.
 - **Update**: the Antigravity provider is implemented in the second of the brief's two pull requests,
   not merged or deployed yet. The card sits between Claude Code and OpenCode Go, so the grid holds six
   cards in three rows. [Plan §3.1 and §3.2](plan/ai-usage-dashboard-implementation-plan.md) and
