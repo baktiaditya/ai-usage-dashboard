@@ -8,6 +8,7 @@
  */
 import { spawn } from 'node:child_process';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
+import type { Writable } from 'node:stream';
 import { CollectionError } from '../errors';
 import { redactText } from '../redact';
 
@@ -60,6 +61,17 @@ export class JsonRpcProcessClient {
     } catch (err) {
       throw spawnFailure(err, String(err));
     }
+
+    // First, because an `error` without a listener ends the whole process.
+    child.on('error', (err) => this.failAll(spawnFailure(err, err.message)));
+    // Out of file descriptors, Node returns a child without streams, and its
+    // `error` comes too late for a caller that has nothing to write to.
+    if ((child.stdin as Writable | undefined) === undefined) {
+      throw new CollectionError(
+        'process_failed',
+        'app-server could not be started: out of file descriptors',
+      );
+    }
     this.child = child;
 
     // A child that exits before reading stdin turns the next write into an
@@ -76,7 +88,6 @@ export class JsonRpcProcessClient {
       this.lastStderr = (this.lastStderr + chunk).slice(-400);
     });
 
-    child.on('error', (err) => this.failAll(spawnFailure(err, err.message)));
     child.on('exit', (code, signal) => {
       if (this.closed) return;
       this.failAll(
