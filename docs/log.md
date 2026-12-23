@@ -20,6 +20,8 @@
   ([M0 discovery](discovery/m0-discovery.md)). A plain call starts every MCP server configured in
   Antigravity, and a separate `HOME` avoids that while the keyring sign-in still works. The probes ran
   before auto-update was switched off, and the installed CLI moved from 1.6.2 to 1.6.3 during them.
+  `agy login --status` exits 1 during a network outage as well as when signed out, so the adapter must
+  read its stderr to tell an `error` from `unavailable`.
 - **Update**: the OpenCode Go **Today** chart is removed in the first of the brief's two pull requests,
   not merged or deployed yet. The card is as wide as the others, the overview response no longer
   carries `today`, and the hour helpers that only the chart used are gone. The History panel still

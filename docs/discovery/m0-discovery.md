@@ -328,15 +328,15 @@ agy usage --json
     remaining_fraction  fraction *remaining*, 0..1
 ```
 
-| Probe                                                    | Result                                                      |
-| -------------------------------------------------------- | ----------------------------------------------------------- |
-| plain call                                               | success; also starts every configured MCP server            |
-| separate empty `HOME`, auto-update off                   | success in about 3 s, one process                           |
-| the same, in a unit with most of the collector hardening | success                                                     |
-| the same, two calls at once                              | both succeed                                                |
-| the same, with `--log-file /dev/null`                    | success; no log file, and no account email under the `HOME` |
-| no keyring reachable                                     | `usage` exits 1; `agy login --status` exits 1               |
-| proxy unreachable                                        | `usage` exits 1 after about 7 s                             |
+| Probe                                                    | Result                                                                                                        |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| plain call                                               | success; also starts every configured MCP server                                                              |
+| separate empty `HOME`, auto-update off                   | success in about 3 s, one process                                                                             |
+| the same, in a unit with most of the collector hardening | success                                                                                                       |
+| the same, two calls at once                              | both succeed                                                                                                  |
+| the same, with `--log-file /dev/null`                    | success; no log file, and no account email under the `HOME`                                                   |
+| no keyring reachable                                     | `usage` exits 1; `agy login --status` exits 1, stderr `not signed in; …`                                      |
+| signed in, proxy unreachable                             | `usage` exits 1 after about 7 s; `agy login --status` exits 1, stderr `could not verify saved credentials: …` |
 
 Facts that drove the contract in [plan §3.1](../plan/ai-usage-dashboard-implementation-plan.md):
 
@@ -347,6 +347,8 @@ Facts that drove the contract in [plan §3.1](../plan/ai-usage-dashboard-impleme
 3. **The CLI writes the account email to its log file** unless the log is redirected.
 4. **The CLI updates itself in the background** unless `AGY_CLI_DISABLE_AUTO_UPDATE=true` is set
    (<https://antigravity.google/docs/cli/troubleshooting>).
+5. **Exit 1 from `agy login --status` does not prove signed out.** The command checks the saved sign-in
+   over the network, so an outage gives the same exit code. Only its stderr separates the two.
 
 Not proven: macOS, where a separate `HOME` may hide the login Keychain, and an exhausted window.
 

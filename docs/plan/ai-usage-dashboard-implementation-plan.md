@@ -146,7 +146,7 @@ in the [brief](../backlog/ready-for-agent/add-antigravity-quota.md).
 - Store every quota group the source reports, each with its 5-hour and weekly window. The groups have
   separate limits. A window with nothing used has no meaningful reset time, so none is stored.
 - Collection needs no key and no setting. Without `agy` on `PATH`, or without a sign-in, the card is
-  `unavailable`.
+  `unavailable`. A sign-in that cannot be verified because the network is down is an `error`.
 - AI credits are not reported by this source and stay out of scope.
 
 ### 3.2 Dashboard
@@ -160,9 +160,9 @@ in the [brief](../backlog/ready-for-agent/add-antigravity-quota.md).
 - Antigravity advisories judge each quota group separately, because the groups have separate limits:
   `switch_suggested` needs every group at its switch threshold, and one group alone gives `watch`.
   Accepted 2026-12-23, not implemented yet.
-- With Antigravity the grid holds six cards in three rows: Codex and Claude Code, Antigravity and
-  OpenCode Go, DeepSeek and OpenRouter. The OpenCode Go **Today** chart is removed to make that fit;
-  its history stays in the History panel.
+- With Antigravity the grid will hold six cards in three rows: Codex and Claude Code, Antigravity and
+  OpenCode Go, DeepSeek and OpenRouter. Accepted 2026-12-23, not implemented yet. The OpenCode Go
+  **Today** chart is already removed to make that fit; its history stays in the History panel.
 - History charts by metric type:
   - quota: latest/min/max utilization per window; never summed as daily usage;
   - OpenRouter: `total_usage` deltas for today/7/30 days only when a pre-period baseline exists;
