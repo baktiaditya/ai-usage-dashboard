@@ -117,14 +117,14 @@ interface GroupedSeries {
 }
 
 /**
- * Group quota rows by window, then by the local day `keyOf` returns. Rows
+ * Group quota rows by window, then by local day in `timezone`. Rows
  * arrive oldest first, so the last row seen for a series carries its current
  * duration and each day's last sample is the latest reading in it.
  */
 function groupQuotaSeries(
   provider: Provider,
   rows: readonly QuotaHistoryPoint[],
-  keyOf: (observedAt: string) => string,
+  timezone: string,
 ): GroupedSeries[] {
   const bySeries = new Map<
     string,
@@ -139,7 +139,7 @@ function groupQuotaSeries(
       buckets: new Map<string, number[]>(),
     };
     entry.label = labelWindow({ ...row, resetsAt: null });
-    const bucket = keyOf(row.observedAt);
+    const bucket = localDayKey(row.observedAt, timezone);
     const samples = entry.buckets.get(bucket) ?? [];
     samples.push(row.usedPercent);
     entry.buckets.set(bucket, samples);
@@ -198,12 +198,12 @@ export function buildQuotaHistory(
     };
   }
 
-  const series: QuotaSeries[] = groupQuotaSeries(provider, rows, (iso) =>
-    localDayKey(iso, config.timezone),
-  ).map(({ buckets, ...rest }) => ({
-    ...rest,
-    points: buckets.map(([day, samples]) => ({ day, ...summarise(samples) })),
-  }));
+  const series: QuotaSeries[] = groupQuotaSeries(provider, rows, config.timezone).map(
+    ({ buckets, ...rest }) => ({
+      ...rest,
+      points: buckets.map(([day, samples]) => ({ day, ...summarise(samples) })),
+    }),
+  );
 
   return {
     metric: 'quota_utilization',
